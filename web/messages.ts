@@ -2,6 +2,7 @@
 export const messages = {
   theme: ['테마', 'Theme'],
   classic: ['스큐어모피즘', 'Skeuomorphic'],
+  gingerbread: ['진저브레드', 'Gingerbread'],
   accountTitle: ['내 계정 · FoxEscape', 'My account · FoxEscape'],
   adminTitle: ['서버 관리 · FoxEscape', 'Server administration · FoxEscape'],
   connectTitle: ['기기 추가 · FoxEscape', 'Add a device · FoxEscape'],

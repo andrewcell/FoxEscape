@@ -2,7 +2,7 @@
 const storageKey = 'foxescape.theme';
 
 export function chooseTheme(value: string | null) {
-  return value === 'flat' || value === 'glass' ? value : 'classic';
+  return value === 'flat' || value === 'glass' || value === 'gingerbread' ? value : 'classic';
 }
 
 function initTheme() {

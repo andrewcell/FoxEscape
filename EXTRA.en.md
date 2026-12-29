@@ -226,7 +226,7 @@ To connect a device or create an account with an invitation, start sign-in from 
 - At `/connect_another_device`, scan the QR code or copy the link. Both contain only the public `/connect` setup address. Configure the new device and use the existing account without another invitation.
 - Disconnecting revokes that device’s Sync session, linked web sessions, OAuth grants and storage access. Other devices, server records and local copies remain available. To reconnect, sign out of Firefox and sign in again.
 
-Choose Korean or English in the header. The first supported browser language is the default, with English as the fallback. The palette menu offers Skeuomorphic, Flat and Liquid Glass themes. Language and theme preferences stay in the current browser.
+Choose Korean or English in the header. The first supported browser language is the default, with English as the fallback. The palette menu offers Skeuomorphic, Flat, Liquid Glass and Gingerbread themes. Language and theme preferences stay in the current browser.
 
 ## Connect Firefox Desktop
 

@@ -313,9 +313,9 @@ h2 + div,#devices { margin-top:16px }
 }
 }
 
-/* Shared geometry for the flat and translucent themes. */
+/* Shared reset and geometry for every theme except the default. */
 @layer modern {
-:root:is([data-theme="flat"],[data-theme="glass"]) {
+:root:is([data-theme="flat"],[data-theme="glass"],[data-theme="gingerbread"]) {
   --ink:#20232d;
   --muted:#4f5360;
   --accent:#ad3906;
@@ -473,6 +473,105 @@ h2 + div,#devices { margin-top:16px }
   & #share canvas { border-radius:14px; box-shadow:0 0 0 8px white,0 8px 28px #3b217b30 }
   & #share input { background:#fffc }
   & .tag { border-radius:100px }
+}
+
+/* Gingerbread — black lists, grey title bars and keys that light up orange. */
+:root[data-theme="gingerbread"] {
+  color-scheme:dark;
+  --ink:#fff;
+  --muted:#bebebe;
+  --accent:#9aa5ff;
+  --line:#3a3a3a;
+  --panel:#000;
+  --control:#1b1b1b;
+  --radius:4px;
+  --corner:7px;
+  --face:linear-gradient(#f7f7f7,#dedede 48%,#cfcfcf 52%,#bdbdbd);
+  --lit:linear-gradient(#ffc64a,#ffa10f 48%,#ff9000 52%,#ffab24);
+  --band:linear-gradient(#4b4b4b,#333 48%,#2a2a2a 52%,#242424);
+  --control-shadow:inset 0 1px 0 #fff,0 1px 2px #000;
+
+  & body { background:#000; font-family:"Droid Sans","Open Sans","Noto Sans",Roboto,system-ui,sans-serif }
+  & :is(h1,h2) { font-weight:700; letter-spacing:0 }
+  & h1 { font-size:22px }
+  & :is(a,summary,label) { font-weight:400 }
+  & a:not(.primary) { text-decoration:underline }
+  & code { color:#ffc64a }
+  & :focus-visible { outline:2px solid #ffa10f; outline-offset:1px }
+
+  /* Window title bar. */
+  & :is(body > header,#entry header) {
+    background:linear-gradient(#7d7d7d,#5a5a5a 48%,#4c4c4c 52%,#434343);
+    border-bottom:1px solid #000; box-shadow:inset 0 1px 0 #a3a3a3,0 1px 0 #2c2c2c;
+  }
+  & nav { min-height:54px; padding:8px 0 }
+  & .brand { font-size:19px; font-weight:700; letter-spacing:0; color:#fff; text-shadow:0 1px 2px #000 }
+  & .brand img,& #entry .brand img { width:34px; height:34px }
+  & #host { color:#f0f0f0 }
+  & nav a { color:#fff }
+
+  /* Buttons and spinners share one glossy face. Focus and touch replace it with orange. */
+  & :is(button,.primary,select) {
+    background:var(--face); color:#1a1a1a; border-color:#6b6b6b;
+    font-weight:400; text-decoration:none; text-shadow:0 1px 0 #fff9;
+  }
+  & .danger { color:#8c0f0f }
+  & :is(button,.primary,select):focus-visible,
+  & :is(button:enabled,.primary,select):active {
+    --face:var(--lit); border-color:#a85a00; color:#1a1a1a; filter:none;
+  }
+  & :is(#theme,#language) {
+    --mark:#3d3d3d;
+    appearance:none; color-scheme:light; padding-right:29px;
+    background:
+      linear-gradient(45deg,transparent 50%,var(--mark) 50%) right 12px center/5px 5px no-repeat,
+      linear-gradient(-45deg,transparent 50%,var(--mark) 50%) right 7px center/5px 5px no-repeat,
+      linear-gradient(#9a9a9a,#9a9a9a) right 22px center/1px 62% no-repeat,
+      var(--face);
+  }
+  & option { background:#fff; color:#000 }
+  & .theme-control svg { color:#3d3d3d }
+  & :is(a:not(.primary),summary):active { background:#ffa10f; color:#000 }
+
+  & input {
+    color-scheme:light; color:#000; background:linear-gradient(#e4e4e4,#fff 9px);
+    border-color:#8b8b8b; box-shadow:inset 0 1px 2px #0006;
+  }
+  & input:focus { background:#fff; border-color:#ff9000 }
+
+  /* Dialog frame. */
+  & :is(#auth,#entry main,#share section) {
+    background:linear-gradient(#303030,#151515 130px);
+    border:2px solid #a9a9a9; box-shadow:0 0 0 1px #000,0 6px 26px #000;
+  }
+  & #entry header { border-radius:5px 5px 0 0 }
+  & :is(#auth,#share) h1 { padding-bottom:10px; border-bottom:1px solid #6a6a6a; box-shadow:0 1px 0 #000 }
+  & #guide { background:#0b0b0b }
+  & #guide ol { color:var(--ink) }
+
+  /* Toasts. */
+  & output:not(:empty),& #notice:not(:empty) {
+    background:#333333f2; color:#fff; border:1px solid #8d8d8d; border-radius:6px; box-shadow:0 2px 8px #000;
+  }
+  & output.error:not(:empty) { background:#3a2020f5; color:#ffc4bb; border-color:#b07068 }
+
+  /* Preference list with full-width category bands. */
+  & #dashboard { padding:0; border:0; border-radius:0 }
+  & #dashboard section { background:none; border:0; border-radius:0 }
+  & #dashboard section:not(#stats) { padding:0 }
+  & #dashboard section > :is(h2,.line) {
+    padding:5px 12px; font-size:15px; color:#e8e8e8; background:var(--band);
+    border-block:1px solid #000; box-shadow:inset 0 1px 0 #666; text-shadow:0 1px 1px #000;
+  }
+  & #dashboard .line h2 { font-size:15px }
+  & #dashboard > :not(section),& #dashboard section:not(#stats) > :not(h2,.line) { margin-inline:12px }
+  & #dashboard #stats { border-block:1px solid var(--line); color:var(--muted) }
+  & #stats strong { color:#a4c639; font-weight:400 }
+  & .row b,& #collections b { font-size:18px; font-weight:400 }
+  & .tag { background:#3a3a3a; color:#d9ec9c; border-radius:3px }
+  & #collections progress { height:9px; border-radius:5px; background:linear-gradient(#9d9e9d,#5a5d5a 75%,#747674) }
+  & #collections progress::-webkit-progress-value { background:linear-gradient(#ffd300,#ffb600 75%,#ffcb00); border-radius:5px }
+  & #collections progress::-moz-progress-bar { background:linear-gradient(#ffd300,#ffb600 75%,#ffcb00); border-radius:5px }
 }
 }
 @media (prefers-reduced-transparency:reduce) {
