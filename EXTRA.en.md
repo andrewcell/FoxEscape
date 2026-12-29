@@ -203,14 +203,15 @@ Only the administrator sees **Manage accounts** in **My account**. When you ente
 
 You can also sign in directly at `/admin` in any browser for an independent one-hour session. Upgrades from a version without administrators assign the account with the earliest generation, breaking ties by UID. Check it beforehand with `SELECT email FROM users ORDER BY generation, uid LIMIT 1`.
 
-- Invite a user by email and give them the one-time code privately. The code appears once, lasts 24 hours and becomes invalid when replaced. You can cancel pending invitations. There is no SMTP or email verification step.
+- **Pending approval** lists signup requests. Email addresses are not verified, so check with the person before approving. Nobody can sign in or sync before approval. Requests expire after 14 days and at most 200 can wait at once. A repeat request for the same address keeps the original password. To change it, decline the request and have the person submit another. The server sends no email about approvals.
+- **Add an account** creates an account that works immediately. Your browser converts the password into a credential and never sends the password itself. There is no way to change a password, so the user keeps the one you set. Anyone who knows it can decrypt that account’s synced data. If only the user should know the password, have them request an account instead.
 - Review registration dates and active sessions, rename or disconnect devices, or revoke all Sync sessions for an account. Revocation ends web sessions linked to those devices and preserves stored records and independent administrator sessions.
 ### Command line
 
-The first command issues an invitation. The second revokes Sync and web sessions and cancels unused invitations. Replace the email and run only the command you need.
+The first command approves a pending signup request. The second revokes Sync and web sessions and deletes any pending request for that address. Replace the email and run only the command you need.
 
 ```sh
-docker compose --env-file .env.compose exec foxescape foxescape invite user@example.com
+docker compose --env-file .env.compose exec foxescape foxescape approve user@example.com
 docker compose --env-file .env.compose exec foxescape foxescape revoke user@example.com
 ```
 
@@ -218,12 +219,12 @@ docker compose --env-file .env.compose exec foxescape foxescape revoke user@exam
 
 Opening the server address (`/`), `/settings` or `/settings/clients` shows **My account**. A registered Firefox device can start a one-hour web session automatically. Other browsers require email and password. Signing in on the web does not connect a new device. Signing out pauses automatic web sign-in and leaves Sync active.
 
-To connect a device or create an account with an invitation, start sign-in from **Firefox Settings → Sync**. The `/connect` link opens setup instructions only. The Sync page waits for Firefox to respond over WebChannel before showing the sign-in form.
+To connect a device or request an account, start sign-in from **Firefox Settings → Sync**. The `/connect` link opens setup instructions only. The Sync page waits for Firefox to respond over WebChannel before showing the sign-in form.
 
 - Check your role, registration date and web session expiry. **Last server change** shows when your Sync data last changed on the server. A successful sync with no changes leaves this time unchanged.
 - **Sync storage by collection** shows the number of unexpired records, payload size, share of total storage and the latest update among those records. Counts can differ from the number of items in Firefox. The dashboard keeps bookmark URLs and saved passwords out of the report.
 - **This device** marks the Firefox session used for automatic sign-in. Signing in with an email and password leaves all devices unmarked. Each device’s Sync session expires independently of the web session. Device activity updates at most once per minute. The last six characters of a device ID help distinguish similar names. Renaming changes the server label.
-- At `/connect_another_device`, scan the QR code or copy the link. Both contain only the public `/connect` setup address. Configure the new device and use the existing account without another invitation.
+- At `/connect_another_device`, scan the QR code or copy the link. Both contain only the public `/connect` setup address. Configure the new device and use the existing account. No further approval is needed.
 - Disconnecting revokes that device’s Sync session, linked web sessions, OAuth grants and storage access. Other devices, server records and local copies remain available. To reconnect, sign out of Firefox and sign in again.
 
 Choose Korean or English in the header. The first supported browser language is the default, with English as the fallback. The palette menu offers Skeuomorphic, Flat, Liquid Glass and Gingerbread themes. Language and theme preferences stay in the current browser.
@@ -231,14 +232,14 @@ Choose Korean or English in the header. The first supported browser language is 
 ## Connect Firefox Desktop
 
 1. Create a test profile in `about:profiles`. In that profile, set the string preference `identity.fxaccounts.autoconfig.uri` in `about:config` to `https://accounts.example.com`.
-2. Restart Firefox. Open Settings → Sync, start sign-in and check the domain. Use the account you created above. Invited users select the registration link and enter the invited email, password and code.
+2. Restart Firefox. Open Settings → Sync, start sign-in and check the domain. Use the account you created above. Other users select **Request an account**, enter an email and a new password, and sign in from the same page once the administrator approves.
 3. Repeat on another computer with the same account. Enable bookmark sync on both devices and try a test bookmark. Check `about:sync-log` for errors.
 
 For Windows domain deployments, distribute [autoconfig.js](deploy/ad/autoconfig.js) and [firefox.cfg](deploy/ad/firefox.cfg) using the [Group Policy guide in Korean](deploy/ad/README.md). This sets the server address. Users still sign in with their FoxEscape account. AD authentication and SSO are unavailable.
 
 ### If every device is lost
 
-Sign in from a new profile with your original server address, email and password. The browser recreates the keys and decrypts the records still on the server. You need neither an existing device nor a new invitation. The [Firefox test](test/firefox.ts) checks bookmark recovery after revoking every session and reopening the database.
+Sign in from a new profile with your original server address, email and password. The browser recreates the keys and decrypts the records still on the server. You need neither an existing device nor another approval. The [Firefox test](test/firefox.ts) checks bookmark recovery after revoking every session and reopening the database.
 
 The scheme, hostname and port are part of key derivation. Keep the original origin and password. **A database backup alone cannot decrypt records if you forget the password.** Unsynced changes, deleted records and expired data cannot be restored by signing in.
 
@@ -285,6 +286,8 @@ git pull --ff-only
 docker compose --env-file .env.compose up -d --build
 docker compose --env-file .env.compose ps
 ```
+
+Updating from a version with invitations deletes unused invitation codes. Existing accounts and synced data are kept. Returning to the older version requires the database backup you made before updating.
 
 Check `/healthz`, existing devices and storage usage. If setup reappears, stop the service and check the database and volume before issuing a code. Older volumes may end in `_fxa-data` and contain `fxa.sqlite`. **Avoid `down -v` because it can delete volumes.**
 

@@ -142,17 +142,21 @@ export function createApp(db: Database, root: string, base = root) {
   });
 }
 
-export async function invite(db: Database, email: string) {
-  return (await db.cli('invite', email)).split(' ').at(-1)!;
-}
+type Credentials = { email: string; authPW: string; setupCode?: string; deviceName?: string };
+type Session = { uid: string, sessionToken: string, generation: number, email: string };
 export const prune = (db: Database) => db.cli('prune');
 export async function needsSetup(db: Database) {
   return (await (await fetch(await db.start() + '/api/setup')).json()).needsSetup;
 }
-export async function login(db: Database, input: object, signup: boolean) {
+// Accounts after the first are approved from the CLI, then signed in.
+export async function login(db: Database, input: Credentials, signup: boolean): Promise<Session> {
   const res = await fetch((await db.start()) + (signup ? '/api/signup' : '/api/login'), {
     method: 'POST', body: JSON.stringify(input), headers: { origin: db.origin, 'Content-Type': 'application/json' }
   });
   if (!res.ok) throw new Error('Fixture login failed ' + res.status);
-  return await res.json() as { uid: string, sessionToken: string, generation: number, email: string };
+  if (res.status === 202) {
+    await db.cli('approve', input.email);
+    return login(db, input, false);
+  }
+  return await res.json() as Session;
 }

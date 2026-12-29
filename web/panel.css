@@ -98,7 +98,7 @@ input {
 }
 input::placeholder { color:#80776b; opacity:1 }
 input:focus { background:white; border-color:#176861 }
-output:not(:empty),#issued,#guide {
+output:not(:empty),#guide {
   display:block; margin:16px auto 0; padding:13px 16px;
   background:#fff3d3; color:#7c380d; border:1px solid #c4a87c; border-radius:10px;
   box-shadow:var(--groove);
@@ -145,13 +145,12 @@ output.error:not(:empty) { background:#fff0e8; color:#892617; border-color:#ca8f
   color:#ffbd70; display:block; text-shadow:0 0 8px #ffa74f40;
   font:700 clamp(20px,3vw,29px)/1.35 ui-monospace,Consolas,monospace; margin-top:4px;
 }
-#issue { display:flex; align-items:end; gap:12px }
-#issue label { flex:1; min-width:0 }
-#issue button { margin-bottom:3px }
-#issued .line { margin:10px 0 }
+#create { display:flex; align-items:end; gap:12px }
+#create label { flex:1; min-width:0 }
+#create button { margin-bottom:3px }
 .row { padding:16px 0; border-top:1px solid #d8cdbb; box-shadow:inset 0 1px white }
 .row:last-child,#devices .row:has(+ .rename:last-child[hidden]) { padding-bottom:3px }
-h2 + div,#devices { margin-top:16px }
+h2 + div,#devices,#requests { margin-top:16px }
 .tag {
   background:#fce4be; color:#813607; font-size:12px; margin-left:8px;
   border:1px solid #e2b985; border-radius:5px; padding:2px 7px; box-shadow:inset 0 1px #fff9;
@@ -256,7 +255,7 @@ h2 + div,#devices { margin-top:16px }
   nav .brand { margin-right:auto }
   main { padding-top:24px }
   #dashboard section { padding:16px }
-  .row,#issue,#issued .line { align-items:stretch; flex-direction:column }
+  .row,#create { align-items:stretch; flex-direction:column }
   .actions { gap:9px }
   .actions button { flex:1 }
   #stats div { padding:0 7% }
@@ -364,7 +363,7 @@ h2 + div,#devices { margin-top:16px }
     background:var(--panel); border-radius:var(--corner); box-shadow:var(--surface-shadow); border:1px solid var(--line);
   }
   & #entry header { border-radius:var(--corner) var(--corner) 0 0 }
-  & :is(#dashboard section,#guide,#issued,output:not(:empty)) {
+  & :is(#dashboard section,#guide,output:not(:empty)) {
     background:var(--control); border:1px solid var(--line); border-radius:var(--radius);
     box-shadow:none; color:var(--ink);
   }
@@ -466,7 +465,7 @@ h2 + div,#devices { margin-top:16px }
   & :is(button,.primary,select) { border-radius:100px; border-color:#ffffff80 }
   & :is(.secondary,.danger,select,#guide button) { background:linear-gradient(#ffffffe0,#ffffff80) }
   & input { background:#ffffffa8; box-shadow:inset 0 2px 4px #28368017,0 1px 1px #fffa; border-color:#ffffffad }
-  & :is(#dashboard section,#guide,#issued) { background:#ffffff66; box-shadow:inset 0 1px 1px white,0 4px 14px #4129610c }
+  & :is(#dashboard section,#guide) { background:#ffffff66; box-shadow:inset 0 1px 1px white,0 4px 14px #4129610c }
   & #dashboard #stats { background:linear-gradient(115deg,#fffaf1b8,#fff8); color:var(--muted) }
   & #stats strong { color:#9e3407; font-weight:650 }
   & :is(.row,#stats div+div,#entry .attribution) { border-color:#57487b30 }
@@ -553,7 +552,7 @@ h2 + div,#devices { margin-top:16px }
   & output:not(:empty),& #notice:not(:empty) {
     background:#333333f2; color:#fff; border:1px solid #8d8d8d; border-radius:6px; box-shadow:0 2px 8px #000;
   }
-  & output.error:not(:empty) { background:#3a2020f5; color:#ffc4bb; border-color:#b07068 }
+  & output.error:not(:empty),& #notice.error:not(:empty) { background:#3a2020f5; color:#ffc4bb; border-color:#b07068 }
 
   /* Preference list with full-width category bands. */
   & #dashboard { padding:0; border:0; border-radius:0 }

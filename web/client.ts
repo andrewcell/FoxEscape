@@ -13,7 +13,7 @@ async function post<T>(url: string, body: object, authorization?: string): Promi
   const response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), redirect: 'error' });
   if (!response.ok) {
     if (response.status === 429) throw new UIError('tryLater');
-    if (response.status === 403) throw new UIError(firstSignup ? 'setupInvalid' : 'inviteInvalid');
+    if (response.status === 403) throw new UIError(firstSignup ? 'setupInvalid' : 'awaitingApproval');
     if (response.status === 401) throw new UIError('loginInvalid');
     throw new UIError('requestFailed', response.status);
   }
@@ -75,12 +75,13 @@ async function registration() {
   const { needsSetup } = await response.json();
   if (signup) {
     setText(title, needsSetup ? 'firstAdmin' : 'createAccount');
-    setText(info, needsSetup ? 'firstInfo' : 'invitedInfo');
+    setText(info, needsSetup ? 'firstInfo' : 'requestInfo');
     firstSignup = needsSetup;
-    setText(field('invite').parentElement!.querySelector('span')!, needsSetup ? 'setupCode' : 'inviteCode');
-    field('invite').type = needsSetup ? 'password' : 'text';
-    field('invite').required = true;
-    field('invite').parentElement!.hidden = false;
+    setText(submit, needsSetup ? 'signupSync' : 'requestAccount');
+    field('setup-code').required = needsSetup;
+    field('setup-code').parentElement!.hidden = !needsSetup;
+    // A request has no Firefox session yet, so there is no device to name.
+    field('label').hidden = !needsSetup;
     submit.disabled = false;
   } else if (needsSetup) {
     setText(link, 'signupSync');
@@ -156,6 +157,16 @@ form.addEventListener('submit', async event => {
     const email = field('email').value.trim().toLowerCase();
     const password = field('password').value;
     if (signup && password !== field('confirm').value) throw new UIError('passwordMismatch');
+    if (signup && !firstSignup) {
+      const { authPW } = await derive(password, email, location.origin);
+      await post('/api/signup', { email, authPW });
+      form.reset();
+      form.hidden = true;
+      setText(title, 'requested');
+      setText(info, 'requestedInfo');
+      setText(status, () => '');
+      return;
+    }
     setText(status, 'checking');
     // Desktop always obtains a fresh flow directly from Firefox. On mobile
     // only the native app receives the code, and it must prove the PKCE verifier.
@@ -163,7 +174,7 @@ form.addEventListener('submit', async event => {
     if (!flow?.keys_jwk || (!native && flow.client_id !== desktopClient)) throw new UIError('unsupported');
     const keys = await derive(password, email, location.origin);
     const account = await post<Account>(signup ? '/api/signup' : '/api/login',
-      { email, authPW: keys.authPW, [firstSignup ? 'setupCode' : 'invite']: field('invite').value.trim(),
+      { email, authPW: keys.authPW, setupCode: firstSignup ? field('setup-code').value.trim() : undefined,
         deviceName: field('device-name').value.trim() || undefined });
     const { uid, sessionToken, generation } = account;
     auth = await sessionHeader(sessionToken);

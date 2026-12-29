@@ -54,20 +54,17 @@
 <div><span data-i18n="sessions"></span><strong id="sessions"></strong></div>
 <div><span data-i18n="pending"></span><strong id="pending"></strong></div>
 </section>
+<section><h2 data-i18n="pending"></h2><p data-i18n="pendingInfo"></p><div id="requests"></div></section>
 <section>
-<h2 data-i18n="invite"></h2>
-<p data-i18n="inviteInfo"></p>
-<form id="issue" method="post">
-<label><span data-i18n="inviteEmail"></span><input type="email" id="address" required maxlength="254" placeholder="user@example.com" autocomplete="off"></label>
-<button data-i18n="issue"></button>
+<h2 data-i18n="addAccount"></h2>
+<p data-i18n="addAccountInfo"></p>
+<form id="create" method="post">
+<label><span data-i18n="email"></span><input type="email" id="address" required maxlength="254" placeholder="user@example.com" autocomplete="off"></label>
+<label><span data-i18n="password"></span><input type="password" id="new-password" required minlength="12" maxlength="256" autocomplete="new-password" data-placeholder="passwordHint"></label>
+<label><span data-i18n="confirmPassword"></span><input type="password" id="new-confirm" required maxlength="256" autocomplete="new-password"></label>
+<button data-i18n="addAccount"></button>
 </form>
-<div id="issued" hidden>
-<b id="recipient"></b>
-<div class="line"><code id="code"></code><div class="actions"><button class="secondary" id="copy" data-i18n="copy"></button><button class="secondary" id="hide" data-i18n="close"></button></div></div>
-<p data-i18n="issueInfo"></p>
-</div>
 </section>
-<section><h2 data-i18n="pending"></h2><div id="invitations"></div></section>
 <section><h2 data-i18n="manageAccounts"></h2><div id="accounts"></div></section>
 <section id="device-panel" hidden>
 <div class="line"><h2 data-i18n="devices"></h2><button class="secondary" id="close-devices" data-i18n="close"></button></div>

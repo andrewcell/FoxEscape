@@ -1,0 +1,6 @@
+CREATE TABLE signup_requests (
+    id VARCHAR(32) PRIMARY KEY, email VARCHAR(254) UNIQUE NOT NULL,
+    salt VARCHAR(32) NOT NULL, verifier VARCHAR(64) NOT NULL,
+    created BIGINT NOT NULL, expires BIGINT NOT NULL
+);
+DROP TABLE IF EXISTS invites;

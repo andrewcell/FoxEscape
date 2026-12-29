@@ -33,7 +33,7 @@ docker compose --env-file .env.compose up -d --build
 docker compose --env-file .env.compose ps
 ```
 
-5. Check that `/healthz` on your domain returns `{"ok":true}`. **On a new installation only**, generate a one-use code below and register the first administrator at `/admin` within 15 minutes. Restrict access until registration is complete. Subsequent users need an invitation.
+5. Check that `/healthz` on your domain returns `{"ok":true}`. **On a new installation only**, generate a one-use code below and register the first administrator at `/admin` within 15 minutes. Restrict access until registration is complete. After that, the administrator adds accounts or approves signup requests.
 
 ```sh
 docker compose --env-file .env.compose exec foxescape foxescape setup

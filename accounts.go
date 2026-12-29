@@ -15,7 +15,12 @@ import (
 	"golang.org/x/crypto/scrypt"
 )
 
-const day = 86400000
+const (
+	day = 86400000
+	// Anyone who can reach the server can ask for an account. Bound the queue.
+	maxRequests = 200
+	requestLife = 14 * day
+)
 
 var (
 	hex64       = regexp.MustCompile("^[a-f0-9]{64}$")
@@ -27,6 +32,12 @@ var (
 type account struct {
 	UID, Email, Salt, Verifier string
 	Generation                 int64
+}
+
+// A signup waiting for the administrator. It has no user ID and cannot sign in.
+type signupRequest struct {
+	ID, Email, Salt, Verifier string
+	Created, Expires          int64
 }
 
 type session struct {
@@ -84,14 +95,61 @@ func setupCode(db DB) string {
 	return code
 }
 
-func invite(db DB, email string) string {
-	code := random(20)
+// Existing verifiers use the UTF-8 text of both hex strings.
+func verifier(pw, salt string) string {
+	v, e := scrypt.Key([]byte(pw), []byte(salt), 32768, 8, 3, 32)
+	must(e)
+	return hex.EncodeToString(v)
+}
+
+func newAccount(email string) account {
+	return account{UID: random(16), Email: email, Salt: random(16), Generation: now()}
+}
+
+// Callers hold the setup lock, so two requests for one address cannot race.
+// Never replace a waiting request, or a stranger could swap in their password.
+// The response is the same whether or not the address is already in use.
+func requestAccount(tx DB, u account) {
+	t := now()
+	done(tx.Exec("DELETE FROM signup_requests WHERE expires<=?", t))
+	var waiting int64
+	done(tx.Table("signup_requests").Count(&waiting))
+	require(waiting < maxRequests, 429, 114, "Try again later")
+	if exists(tx.Table("users").Where("email=?", u.Email)) || exists(tx.Table("signup_requests").Where("email=?", u.Email)) {
+		return
+	}
+	insert(tx, "signup_requests", M{"id": random(16), "email": u.Email, "salt": u.Salt, "verifier": u.Verifier, "created": t, "expires": t + requestLife})
+}
+
+func createAccount(tx DB, u account) {
+	lockSetup(tx)
+	require(!exists(tx.Table("users").Where("email=?", u.Email)), 409, 101, "Already registered")
+	done(tx.Exec("DELETE FROM signup_requests WHERE email=?", u.Email))
+	done(tx.Table("users").Create(&u))
+}
+
+// The dashboard approves by ID so a replaced request is never approved by mistake.
+func approve(db DB, column, value string) {
 	transaction(db, func(tx DB) {
-		require(!exists(tx.Table("users").Where("email = ?", email)), 409, 101, "Already registered")
-		done(tx.Exec("DELETE FROM invites WHERE email = ?", email))
-		insert(tx, "invites", M{"email": email, "hash": digest(code), "expires": now() + day})
+		require(!lockSetup(tx), 409, 101, "Create the administrator first")
+		var r signupRequest
+		require(one(tx.Table("signup_requests").Where(column+"=? AND expires>?", value, now()), &r), 404, 116, "No pending signup request")
+		u := newAccount(r.Email)
+		u.Salt, u.Verifier = r.Salt, r.Verifier
+		createAccount(tx, u)
 	})
-	return code
+}
+
+// The administrator's browser derives authPW. The server never receives the password.
+func (c *request) addAccount() M {
+	email := normalize(c.body.str("email"))
+	defer c.limit(email)()
+	pw := c.body.str("authPW")
+	check(hex64.MatchString(pw))
+	u := newAccount(email)
+	u.Verifier = verifier(pw, u.Salt)
+	transaction(c.db, func(tx DB) { createAccount(tx, u) })
+	return M{}
 }
 
 func (s *server) limit(email string) func() {
@@ -113,37 +171,39 @@ func (c *request) login(role string) M {
 	defer c.limit(email)()
 	pw := b.str("authPW")
 	check(hex64.MatchString(pw))
+	signup := c.path == "/api/signup" || c.path == "/api/admin/setup"
 	var u account
 	found := one(c.db.Table("users").Where("email = ?", email), &u)
+	var waiting signupRequest
 	if !found {
-		u = account{UID: random(16), Email: email, Salt: random(16), Generation: now()}
+		u = newAccount(email)
+		if !signup && one(c.db.Table("signup_requests").Where("email=? AND expires>?", email, now()), &waiting) {
+			u.Salt = waiting.Salt
+		}
 	}
-	// Existing verifiers use the UTF-8 text of both hex strings.
-	v, e := scrypt.Key([]byte(pw), []byte(u.Salt), 32768, 8, 3, 32)
-	must(e)
-	verifier := hex.EncodeToString(v)
+	proof := verifier(pw, u.Salt)
+	matches := func(saved string) bool { return subtle.ConstantTimeCompare([]byte(proof), []byte(saved)) == 1 }
 	secret := random(32)
+	pending := false
 	transaction(c.db, func(tx DB) {
-		if c.path == "/api/signup" || c.path == "/api/admin/setup" {
+		if signup {
 			first := lockSetup(tx)
 			require(role != "admin" || first, 409, 101, "Setup already completed")
-			if first {
-				code := b.str("setupCode")
-				require(len(code) == 40 && done(tx.Exec("DELETE FROM setup_codes WHERE id=1 AND hash=? AND expires>?", digest(code), now())) == 1, 403, 110, "Invalid or expired setup code")
+			if !first {
+				u.Verifier = proof
+				requestAccount(tx, u)
+				pending = true
+				return
 			}
-			if !first || b["invite"] != nil && b["invite"] != "" {
-				code, ok := b["invite"].(string)
-				require(!found && ok && done(tx.Exec("DELETE FROM invites WHERE email=? AND hash=? AND expires>?", email, digest(code), now())) == 1, 403, 110, "Invalid or expired invitation")
-			} else {
-				done(tx.Exec("DELETE FROM invites WHERE email=?", email))
-			}
-			u.Verifier = verifier
-			done(tx.Table("users").Create(&u))
-			if first {
-				require(done(tx.Exec("UPDATE server_admin SET uid=? WHERE id=1 AND uid IS NULL", u.UID)) == 1, 409, 101, "Setup already completed")
-			}
+			code := b.str("setupCode")
+			require(len(code) == 40 && done(tx.Exec("DELETE FROM setup_codes WHERE id=1 AND hash=? AND expires>?", digest(code), now())) == 1, 403, 110, "Invalid or expired setup code")
+			u.Verifier = proof
+			createAccount(tx, u)
+			require(done(tx.Exec("UPDATE server_admin SET uid=? WHERE id=1 AND uid IS NULL", u.UID)) == 1, 409, 101, "Setup already completed")
 		} else {
-			require(found && subtle.ConstantTimeCompare([]byte(verifier), []byte(u.Verifier)) == 1, 401, 103, "Invalid credentials")
+			// Only someone who knows the requested password learns that it is waiting.
+			require(found || waiting.ID == "" || !matches(waiting.Verifier), 403, 110, "Awaiting approval")
+			require(found && matches(u.Verifier), 401, 103, "Invalid credentials")
 		}
 		if role != "" {
 			require(role != "admin" || isAdmin(tx, u.UID), 403, 110, "Administrator required")
@@ -164,6 +224,10 @@ func (c *request) login(role string) M {
 			insert(tx, "sessions", values)
 		}
 	})
+	if pending {
+		c.status = 202
+		return M{"pending": true}
+	}
 	if role != "" {
 		c.cookie(role, secret)
 		return M{}

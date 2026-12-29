@@ -130,7 +130,7 @@ func migrate(db DB) {
 	}
 	done(db.Exec("CREATE TABLE IF NOT EXISTS foxescape_migrations (id " + serial + " PRIMARY KEY, timestamp BIGINT NOT NULL, name VARCHAR(255) NOT NULL)"))
 	replace := strings.NewReplacer("{serial}", serial, "{text}", textType, "{foreign}", fk, "{accountForeign}", accountFK)
-	for _, name := range []string{"Initial1798416000000", "SyncStorage1798416000001", "Admin1798416000002", "Devices1798416000003", "Browser1798416000004", "Objects1798416000005", "Mobile1798416000006", "Setup1798416000007", "LinkedAdmin1798416000008"} {
+	for _, name := range []string{"Initial1798416000000", "SyncStorage1798416000001", "Admin1798416000002", "Devices1798416000003", "Browser1798416000004", "Objects1798416000005", "Mobile1798416000006", "Setup1798416000007", "LinkedAdmin1798416000008", "Approvals1798416000009"} {
 		if exists(db.Table("foxescape_migrations").Where("name = ?", name)) {
 			continue
 		}

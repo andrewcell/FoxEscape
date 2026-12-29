@@ -1,6 +1,6 @@
 import { sql, type Name } from 'drizzle-orm';
 
-export interface Invitation { email: string; hash: string; expires: number }
+export interface SignupRequest { id: string; email: string; salt: string; verifier: string; created: number; expires: number }
 export interface Account { uid: string; email: string; generation: number; salt: string; verifier: string }
 export interface LoginSession {
   sid: string; uid: string; hawk: string; expires: number;
@@ -26,7 +26,7 @@ function table<T>(name: string): Table<T> { return sql.identifier(name); }
 export const ServerAdmin = table<{ id: number; uid: string | null }>('server_admin');
 export const AdminSessions = table<Nonce & { uid: string; account_hash: string | null }>('admin_sessions');
 export const AccountSessions = table<Nonce & { uid: string; sid: string | null }>('account_sessions');
-export const Invitations = table<Invitation>('invites');
+export const SignupRequests = table<SignupRequest>('signup_requests');
 export const Accounts = table<Account>('users');
 export const Sessions = table<LoginSession>('sessions');
 export const Codes = table<AuthCode>('codes');

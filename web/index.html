@@ -59,13 +59,13 @@
 <label><span data-i18n="email"></span><input id="email" type="email" maxlength="254" required autocomplete="username"></label>
 <label><span data-i18n="password"></span><input id="password" type="password" minlength="12" maxlength="256" required autocomplete="current-password" data-placeholder="passwordHint"></label>
 <label hidden><span data-i18n="confirmPassword"></span><input id="confirm" type="password" maxlength="256" autocomplete="new-password"></label>
-<label hidden><span data-i18n="inviteCode"></span><input id="invite" autocomplete="off" maxlength="64"></label>
+<label hidden><span data-i18n="setupCode"></span><input id="setup-code" type="password" autocomplete="off" maxlength="40"></label>
 <details id="label"><summary data-i18n="nameOptional"></summary>
 <label><span data-i18n="deviceName"></span><input id="device-name" maxlength="80" autocomplete="off" data-placeholder="deviceHint"></label>
 </details>
 <button type="submit" data-i18n="loginSync"></button>
 </form>
-<footer><a hidden id="signup" data-i18n="invitedSignup"></a>
+<footer><a hidden id="signup" data-i18n="requestAccount"></a>
 <a href="/settings" data-i18n="myAccount"></a>
 <a href="/connect_another_device" id="add" data-i18n="addDevice"></a>
 <a hidden id="setup" href="/admin" data-i18n="firstAdmin"></a></footer>

@@ -97,16 +97,13 @@ func (c *request) manage(role string) any {
 		for _, u := range users {
 			accounts = append(accounts, M{"email": u.Email, "uid": u.UID, "created": u.Generation, "admin": u.UID == s.UID, "sessions": u.Sessions})
 		}
-		var pending []struct {
-			Email   string
-			Expires int64
-		}
-		done(c.db.Table("invites").Select("email,expires").Where("expires>?", now()).Order("expires DESC").Find(&pending))
-		invitations := make([]M, 0, len(pending))
+		var pending []signupRequest
+		done(c.db.Table("signup_requests").Select("id,email,created,expires").Where("expires>?", now()).Order("created,id").Find(&pending))
+		requests := make([]M, 0, len(pending))
 		for _, p := range pending {
-			invitations = append(invitations, M{"email": p.Email, "expires": p.Expires})
+			requests = append(requests, M{"id": p.ID, "email": p.Email, "created": p.Created, "expires": p.Expires})
 		}
-		return M{"accounts": accounts, "invitations": invitations}
+		return M{"accounts": accounts, "requests": requests}
 	case "POST /api/admin/devices", "POST /api/admin/devices/rename", "POST /api/admin/devices/disconnect", "POST /api/admin/revoke":
 		uid := b.str("uid")
 		check(hex32.MatchString(uid))
@@ -118,11 +115,16 @@ func (c *request) manage(role string) any {
 			return devices(c.db, uid, "", "")
 		}
 		return c.changeDevice(uid, strings.HasSuffix(c.path, "/rename"))
-	case "POST /api/admin/invite":
-		email := normalize(b.str("email"))
-		return M{"email": email, "code": invite(c.db, email)}
-	case "POST /api/admin/cancel":
-		done(c.db.Exec("DELETE FROM invites WHERE email=?", normalize(b.str("email"))))
+	case "POST /api/admin/add":
+		return c.addAccount()
+	case "POST /api/admin/approve", "POST /api/admin/reject":
+		id := b.str("id")
+		check(hex32.MatchString(id))
+		if c.path == "/api/admin/approve" {
+			approve(c.db, "id", id)
+		} else {
+			require(done(c.db.Exec("DELETE FROM signup_requests WHERE id=?", id)) == 1, 404, 116, "No pending signup request")
+		}
 		return M{}
 	}
 	return unsupported()

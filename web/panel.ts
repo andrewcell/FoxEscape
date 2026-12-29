@@ -32,8 +32,9 @@ export function webRequest(signOut: () => void, resume?: () => Promise<boolean>)
     }
     if (res.status === 409) throw new UIError('alreadyRegistered');
     if (res.status === 403 && path === 'admin/setup') throw new UIError('setupInvalid');
-    if (res.status === 403) throw new UIError('adminRequired');
+    if (res.status === 403) throw new UIError(path === 'account/login' ? 'awaitingApproval' : 'adminRequired');
     if (res.status === 429) throw new UIError('tryLater');
+    if (res.status === 404 && /^admin\/(approve|reject)$/.test(path)) throw new UIError('requestGone');
     if (res.status === 404) throw new UIError('notFound');
     if (res.status === 400 && path.includes('/devices/')) throw new UIError('nameLength');
     if (res.status === 400) throw new UIError('checkEmail');

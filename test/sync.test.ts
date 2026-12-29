@@ -2,7 +2,7 @@ import { mkdtemp, rm, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createServer } from 'node:http';
-import { prune, openDB, createApp, credentials, invite, login, random, SYNC, CLIENT } from './support.ts';
+import { prune, openDB, createApp, credentials, login, random, SYNC, CLIENT } from './support.ts';
 import { Records, Batches, Accounts } from './entities.ts';
 import { once } from 'node:events';
 import { strict as assert } from 'node:assert';
@@ -60,7 +60,7 @@ for (const url of ['sqlite::memory:', 'filesystem', 's3', process.env.TEST_POSTG
     async function account() {
       const email = random(8) + '@example.invalid';
       const authPW = random();
-      const user = await login(db, { email, authPW, ...(users.length ? { invite: await invite(db, email) } : { setupCode: await db.cli('setup') }) }, true);
+      const user = await login(db, { email, authPW, ...(users.length ? {} : { setupCode: await db.cli('setup') }) }, true);
       users.push(user.uid);
       const auth = 'Bearer fxs_' + credentials(user.sessionToken).id;
       const oauth = await fetch(local + '/v1/oauth/token', {

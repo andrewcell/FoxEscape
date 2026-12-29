@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import test from 'node:test';
 import { createApp, openDB, digest, login, needsSetup, prune, random } from './support.ts';
-import { Accounts, AdminSessions, Invitations, Sessions, ServerAdmin } from './entities.ts';
+import { Accounts, AdminSessions, SignupRequests, Sessions, ServerAdmin } from './entities.ts';
 
 test('Sync signup requires the current setup code and consumes it once', async t => {
   const db = await openDB('sqlite::memory:');
   t.after(() => db.close());
-  const input = { email: 'sync@example.invalid', authPW: random(), invite: '' };
+  const input = { email: 'sync@example.invalid', authPW: random() };
   await assert.rejects(login(db, input, true), /403/);
   const old = await db.cli('setup');
   const setupCode = await db.cli('setup');
@@ -15,7 +15,13 @@ test('Sync signup requires the current setup code and consumes it once', async t
   await assert.rejects(login(db, { ...input, setupCode: old }, true), /403/);
   const user = await login(db, { ...input, setupCode }, true);
   await assert.rejects(db.cli('setup'), /Setup already completed/);
-  await assert.rejects(login(db, { ...input, email: 'second@example.invalid', setupCode }, true), /403/);
+  // A used setup code cannot skip approval.
+  const response = await fetch(await db.start() + '/api/signup', {
+    method: 'POST', body: JSON.stringify({ ...input, email: 'second@example.invalid', setupCode }),
+    headers: { origin: db.origin, 'Content-Type': 'application/json' }
+  });
+  assert.equal(response.status, 202);
+  assert.equal(await db.use(em => em.countBy(Accounts)), 1);
   assert.ok(await db.use(em => em.existsBy(ServerAdmin, { id: 1, uid: user.uid })));
   assert.equal(await needsSetup(db), false);
   assert.equal(await db.use(em => em.countBy(AdminSessions)), 0);
@@ -23,15 +29,15 @@ test('Sync signup requires the current setup code and consumes it once', async t
 
 for (const url of ['sqlite::memory:', process.env.TEST_POSTGRES_URL, process.env.TEST_MYSQL_URL]) {
   if (!url) continue;
-  test(url.split(':')[0] + ' atomic setup, admin authorization, invitations and revocation', async t => {
+  test(url.split(':')[0] + ' atomic setup, admin authorization, signup approval and revocation', async t => {
     const db = await openDB(url);
     const origin = 'https://accounts.example.invalid';
     const server = createApp(db, origin);
-    const users = [0, 1].map(() => ({ email: random(8) + '@example.invalid', authPW: random() }));
+    const users = [0, 1, 2, 3].map(() => ({ email: random(8) + '@example.invalid', authPW: random() }));
     t.after(async () => {
       server.close();
       for (const { email } of users) {
-        await db.use(em => em.delete(Invitations, { email }));
+        await db.use(em => em.delete(SignupRequests, { email }));
         await db.use(em => em.delete(Accounts, { email }));
       }
       await db.close();
@@ -56,10 +62,10 @@ for (const url of ['sqlite::memory:', process.env.TEST_POSTGRES_URL, process.env
     assert.equal((await api('admin/setup', users[0])).status, 403);
     const setupCode = await db.cli('setup');
     assert.deepEqual((await api('setup')).body, { needsSetup: true });
-    const attempts = await Promise.all(users.map(user => api('admin/setup', { ...user, setupCode })));
+    const attempts = await Promise.all(users.slice(0, 2).map(user => api('admin/setup', { ...user, setupCode })));
     assert.deepEqual(attempts.map(r => r.status).sort(), [200, 409]);
     const i = attempts.findIndex(r => r.status === 200);
-    const owner = users[i], member = users[1-i];
+    const owner = users[i], member = users[1-i], added = users[2], other = users[3];
     const { cookie, header, body } = attempts[i];
     assert.deepEqual(body, {});
     assert.match(header, /^__Host-foxescape-admin=[a-f0-9]{64}; HttpOnly; SameSite=Strict; Path=\/; Max-Age=3600; Secure$/);
@@ -71,22 +77,57 @@ for (const url of ['sqlite::memory:', process.env.TEST_POSTGRES_URL, process.env
     assert.equal(initial.accounts[0].admin, true);
     assert.equal(initial.accounts[0].email, owner.email);
     assert.deepEqual(Object.keys(initial.accounts[0]).sort(), ['admin','created','email','sessions','uid']);
-    assert.equal((await api('signup', member)).status, 403);
     const email = member.email;
-    assert.equal((await api('admin/invite', { email })).status, 401);
-    assert.equal((await api('admin/invite', { email }, cookie, 'https://other.invalid')).status, 403);
-    const issue = async () => (await api('admin/invite', { email }, cookie)).body.code;
-    const first = await issue();
-    assert.match(first, /^[0-9a-f]{40}$/);
-    assert.deepEqual(Object.keys((await overview()).body.invitations[0]).sort(), ['email','expires']);
-    assert.equal((await api('admin/cancel', { email }, cookie)).status, 200);
-    assert.equal((await api('signup', { ...member, invite: first })).status, 403);
-    const old = await issue();
-    const invite = await issue();
-    assert.equal((await api('signup', { ...member, invite: old })).status, 403);
-    assert.equal((await api('admin/setup', { ...member, invite })).status, 409);
-    const signed = await api('signup', { ...member, invite, admin: true });
+    const apply = (user = member) => api('signup', { ...user, admin: true });
+    const pending = async () => (await overview()).body.requests;
+    assert.deepEqual(await pending(), []);
+    // Requesting an account grants nothing until the administrator approves it.
+    const request = await apply();
+    assert.deepEqual([request.status, request.body, request.cookie], [202, { pending: true }, '']);
+    assert.equal(await db.use(em => em.countBy(Accounts)), 1);
+    assert.equal(await db.use(em => em.countBy(Sessions)), 0);
+    assert.equal((await api('login', member)).status, 403);
+    assert.equal((await api('account/login', member)).status, 403);
+    assert.equal((await api('login', { email, authPW: random() })).status, 401);
+    // A stranger cannot replace the password of a waiting request.
+    const stranger = { email, authPW: random() };
+    assert.deepEqual((await apply(stranger)).body, { pending: true });
+    const [first] = await pending();
+    assert.deepEqual(Object.keys(first).sort(), ['created','email','expires','id']);
+    assert.equal((await pending()).length, 1);
+    for (const path of ['admin/approve', 'admin/reject', 'admin/add']) {
+      const data = path === 'admin/add' ? added : { id: first.id };
+      assert.equal((await api(path, data)).status, 401);
+      assert.equal((await api(path, data, cookie, 'https://other.invalid')).status, 403);
+    }
+    const approvals = await Promise.all([0, 1].map(() => api('admin/approve', { id: first.id }, cookie)));
+    assert.deepEqual(approvals.map(r => r.status).sort(), [200, 404]);
+    assert.deepEqual(await pending(), []);
+    assert.equal((await api('login', stranger)).status, 401);
+    const signed = await api('login', member);
     assert.equal(signed.status, 200);
+    // Approval applies to one request, never to a later one for the same address.
+    assert.equal((await apply(other)).status, 202);
+    const [old] = await pending();
+    assert.equal((await api('admin/reject', { id: old.id }, cookie)).status, 200);
+    assert.equal((await api('login', other)).status, 401);
+    assert.equal((await apply(other)).status, 202);
+    const [next] = await pending();
+    assert.notEqual(next.id, old.id);
+    assert.equal((await api('admin/approve', { id: old.id }, cookie)).status, 404);
+    await db.use(em => em.update(SignupRequests, { id: next.id }, { expires: 0 }));
+    assert.equal((await api('admin/approve', { id: next.id }, cookie)).status, 404);
+    assert.deepEqual(await pending(), []);
+    assert.equal((await api('login', other)).status, 401);
+    assert.equal((await api('admin/setup', other)).status, 409);
+    // An added account works at once and supersedes a waiting request.
+    assert.equal((await apply({ ...added, authPW: random() })).status, 202);
+    assert.equal((await api('admin/add', { email: added.email, authPW: 'short' }, cookie)).status, 400);
+    assert.deepEqual((await api('admin/add', added, cookie)).body, {});
+    assert.deepEqual(await pending(), []);
+    assert.equal((await api('admin/add', added, cookie)).status, 409);
+    assert.equal((await api('account/login', added)).status, 200);
+    assert.equal((await api('admin/login', added)).status, 403);
     assert.equal((await api('admin/login', member)).status, 403);
     assert.equal((await api('admin/overview', undefined, '__Host-foxescape-admin=' + signed.body.sessionToken)).status, 401);
     const accounts = (await overview()).body.accounts;

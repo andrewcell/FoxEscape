@@ -12,7 +12,7 @@
     "bench:memory": "node scripts/memory.mjs",
     "check": "tsc --noEmit && go vet -trimpath ./...",
     "start": "node --env-file-if-exists=.env scripts/run.mjs",
-    "invite": "node --env-file-if-exists=.env scripts/run.mjs invite",
+    "approve": "node --env-file-if-exists=.env scripts/run.mjs approve",
     "revoke": "node --env-file-if-exists=.env scripts/run.mjs revoke",
     "test": "go test -trimpath ./... && node --test --test-concurrency=1 test/*.test.ts",
     "test:compose": "node test/compose.ts",

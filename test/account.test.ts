@@ -1,11 +1,11 @@
-import { Accounts, Invitations, Codes, Tokens } from './entities.ts';
+import { Accounts, SignupRequests, Codes, Tokens } from './entities.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createHash } from 'node:crypto';
 import { base64url, compactDecrypt, exportJWK, generateKeyPair } from 'jose';
 import Hawk from 'hawk';
-import { openDB, createApp, CLIENT, credentials, digest, invite, prune, random, SYNC } from './support.ts';
+import { openDB, createApp, CLIENT, credentials, digest, prune, random, SYNC } from './support.ts';
 import { derive, sessionHeader } from '../web/keys.ts';
 
 for (const url of ['sqlite::memory:', process.env.TEST_POSTGRES_URL, process.env.TEST_MYSQL_URL]) {
@@ -20,7 +20,7 @@ for (const url of ['sqlite::memory:', process.env.TEST_POSTGRES_URL, process.env
     t.after(async () => {
       app.close();
       await db.use(em => em.delete(Accounts, { email }));
-      await db.use(em => em.delete(Invitations, { email }));
+      await db.use(em => em.delete(SignupRequests, { email }));
       await db.close();
     });
     const address = app.address();
@@ -40,13 +40,12 @@ for (const url of ['sqlite::memory:', process.env.TEST_POSTGRES_URL, process.env
     assert.deepEqual(await call('/v1/jwks'), { keys: [] });
     const password = random(24);
     const keys = await derive(password, email, root);
-    const input = { email, authPW: keys.authPW, setupCode: await db.cli('setup'), invite: await invite(db, email) };
-    await db.use(em => em.update(Invitations, { email }, { expires: 0 }));
-    await call('/api/signup', input, '', 403);
-    input.invite = await invite(db, email);
-    await call('/api/signup', { ...input, invite: 'bad' }, '', 403);
+    const input = { email, authPW: keys.authPW, setupCode: await db.cli('setup') };
+    await call('/api/signup', { ...input, setupCode: random(20) }, '', 403);
     const account = await call('/api/signup', input);
-    await call('/api/signup', input, '', 403);
+    // A repeat signup reveals nothing about the address and changes nothing.
+    assert.deepEqual(await call('/api/signup', { ...input, authPW: random() }, '', 202), { pending: true });
+    assert.equal(await db.use(em => em.countBy(SignupRequests)), 0);
     await call('/api/login', { email, authPW: random() }, '', 401);
     const second = await call('/api/login', { email: email.toUpperCase(), authPW: keys.authPW });
     assert.equal(account.uid, second.uid);

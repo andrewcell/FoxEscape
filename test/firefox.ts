@@ -88,14 +88,23 @@ const proxy = createServer(async (req, res) => {
         if (admin) {
           if (document.documentElement.lang !== 'en') throw Error('dashboard language');
           if (document.documentElement.dataset.theme !== 'flat' || el('theme').value !== 'flat') throw Error('saved theme');
-          el('address').value = 'invitee@example.invalid';
-          el('issue').requestSubmit();
-          await wait(() => !el('issued').hidden, 'issue invitation');
-          const code = el('code').textContent;
+          const row = () => el('requests').querySelector('.row');
+          const applied = await fetch('/api/signup', {method:'POST', headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({email:'applicant@example.invalid', authPW:'a'.repeat(64)})});
+          if (applied.status !== 202) throw Error('signup request');
+          el('refresh').click();
+          await wait(row, 'pending request');
+          el('address').value = 'added@example.invalid';
           select('theme', 'glass');
           select('language', 'ko');
           if (document.documentElement.dataset.theme !== 'glass') throw Error('glass theme');
-          if (!code || el('code').textContent !== code || el('copy').textContent !== '복사') throw Error('localized invitation');
+          if (el('address').value !== 'added@example.invalid' || row().querySelector('.secondary').textContent !== '승인') throw Error('localized request');
+          window.confirm = () => true;
+          row().querySelector('.secondary').click();
+          await wait(() => !row() && el('users').textContent === '2', 'approve request');
+          el('new-password').value = el('new-confirm').value = '${pass}';
+          el('create').requestSubmit();
+          await wait(() => el('users').textContent === '3' && !el('address').value && !el('new-password').value, 'add account');
           el('accounts').querySelector('.secondary').click();
         }
         const rows = () => [...el('devices').querySelectorAll('.row')];
@@ -149,7 +158,7 @@ const proxy = createServer(async (req, res) => {
         input('language').dispatchEvent(new Event('change'));
         input('email').value='fixture@example.invalid';
         input('password').value=input('confirm').value='${pass}';
-        if (location.pathname === '/signup') input('invite').value='${setupCode}';
+        if (location.pathname === '/signup') input('setup-code').value='${setupCode}';
         if (location.pathname === '/' && !${uploading}) input('device-name').value='Second PC';
         const timer = setInterval(() => {
           if (document.body.dataset.connected === 'true') {

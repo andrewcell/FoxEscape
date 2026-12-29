@@ -33,7 +33,7 @@ docker compose --env-file .env.compose up -d --build
 docker compose --env-file .env.compose ps
 ```
 
-5. 본인 도메인의 `/healthz`에서 `{"ok":true}`를 확인하세요. **신규 설치에서만** 아래 명령으로 코드를 발급하고 15분 안에 `/admin`에서 첫 관리자를 등록하세요. 등록 전까지 접근을 제한하세요. 이후 가입은 초대 코드가 필요합니다.
+5. 본인 도메인의 `/healthz`에서 `{"ok":true}`를 확인하세요. **신규 설치에서만** 아래 명령으로 코드를 발급하고 15분 안에 `/admin`에서 첫 관리자를 등록하세요. 등록 전까지 접근을 제한하세요. 이후에는 관리자가 계정을 추가하거나 가입 신청을 승인합니다.
 
 ```sh
 docker compose --env-file .env.compose exec foxescape foxescape setup

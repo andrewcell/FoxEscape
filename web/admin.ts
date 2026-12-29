@@ -3,22 +3,21 @@ import { date, displayDevices, el, input, item, message, run, webRequest, type D
 import { derive } from './keys.ts';
 
 type Account = { email: string; uid: string; created: number; admin: boolean; sessions: number };
-type Overview = { accounts: Account[]; invitations: { email: string; expires: number }[] };
+type Overview = { accounts: Account[]; requests: { id: string; email: string; created: number; expires: number }[] };
 let setup = false;
 const request = webRequest(() => showLogin(false));
 
-function hideCode() {
-  el('issued').hidden = true;
-  el('recipient').textContent = el('code').textContent = '';
+function clearNewAccount() {
+  for (const id of ['address','new-password','new-confirm']) input(id).value = '';
 }
 function showLogin(first: boolean) {
   closeDevices();
   setup = first;
-  hideCode();
   el('dashboard').hidden = el('logout').hidden = true;
-  for (const id of ['accounts','invitations','identity']) el(id).replaceChildren();
+  for (const id of ['accounts','requests','identity']) el(id).replaceChildren();
   for (const id of ['users','sessions','pending']) setText(el(id), () => '');
-  input('address').value = input('password').value = input('confirm').value = '';
+  clearNewAccount();
+  input('password').value = input('confirm').value = '';
   el('auth').hidden = false;
   setText(el('title'), first ? 'firstAdmin' : 'adminLogin');
   setText(el('description'), first ? 'adminSignupInfo' : 'adminLoginInfo');
@@ -50,17 +49,7 @@ async function showDevices(a: Account) {
   el('device-panel').scrollIntoView({ block: 'nearest' });
 }
 
-async function issue(email: string) {
-  const result = await request<{ email: string; code: string }>('admin/invite', { email });
-  el('recipient').textContent = result.email;
-  el('code').textContent = result.code;
-  el('issued').hidden = false;
-  input('address').value = '';
-  el('issued').scrollIntoView({ block: 'nearest' });
-  await refresh();
-}
-
-function render({ accounts, invitations }: Overview) {
+function render({ accounts, requests }: Overview) {
   closeDevices();
   el('auth').hidden = true;
   el('dashboard').hidden = el('logout').hidden = false;
@@ -68,21 +57,23 @@ function render({ accounts, invitations }: Overview) {
   setText(el('users'), () => accounts.length.toLocaleString(language));
   const count = accounts.reduce((sum, a) => sum + a.sessions, 0);
   setText(el('sessions'), () => count.toLocaleString(language));
-  setText(el('pending'), () => invitations.length.toLocaleString(language));
-  const pending = el('invitations');
+  setText(el('pending'), () => requests.length.toLocaleString(language));
+  const pending = el('requests');
   pending.replaceChildren();
-  if (!invitations.length) setText(pending.appendChild(document.createElement('p')), 'noPending');
-  for (const { email, expires } of invitations) {
-    const button = item(pending, email, () => t('expires', date(expires)));
-    button('reissue', async () => {
-      if (confirm(t('confirmReissue', email))) await issue(email);
-    });
-    button('cancelInvite', async () => {
-      if (!confirm(t('confirmCancel', email))) return;
-      await request('admin/cancel', { email });
-      if (el('recipient').textContent === email) hideCode();
+  if (!requests.length) setText(pending.appendChild(document.createElement('p')), 'noPending');
+  for (const { id, email, created, expires } of requests) {
+    const button = item(pending, email, () => t('requestedOn', date(created)) + ' · ' + t('expires', date(expires)));
+    button('approve', async () => {
+      if (!confirm(t('confirmApprove', email))) return;
+      await request('admin/approve', { id });
       await refresh();
-      message('inviteCancelled');
+      message(() => t('approved', email));
+    });
+    button('reject', async () => {
+      if (!confirm(t('confirmReject', email))) return;
+      await request('admin/reject', { id });
+      await refresh();
+      message('rejected');
     }, true);
   }
   const list = el('accounts');
@@ -118,18 +109,21 @@ el('login').onsubmit = event => {
     await refresh();
   });
 };
-el('issue').onsubmit = event => {
+el('create').onsubmit = event => {
   event.preventDefault();
-  run(() => issue(input('address').value));
+  run(async () => {
+    const email = input('address').value.trim().toLowerCase();
+    const password = input('new-password').value;
+    if (password !== input('new-confirm').value) throw new UIError('passwordMismatch');
+    // Derive the credential here so the server never sees the password.
+    const { authPW } = await derive(password, email, location.origin);
+    await request('admin/add', { email, authPW });
+    clearNewAccount();
+    await refresh();
+    message(() => t('accountAdded', email));
+  });
 };
-el('copy').onclick = async () => {
-  try {
-    await navigator.clipboard.writeText(el('code').textContent!);
-    message('inviteCopied');
-  } catch { message('manualCopy', true); }
-};
-el('hide').onclick = hideCode;
-el('refresh').onclick = () => run(async () => { hideCode(); await refresh(); });
+el('refresh').onclick = () => run(refresh);
 el('logout').onclick = () => run(async () => {
   await request('admin/logout', {});
   showLogin(false);

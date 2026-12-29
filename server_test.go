@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -88,4 +89,31 @@ func TestSetupCodeExpires(t *testing.T) {
 		}
 	}()
 	req.login("admin")
+}
+
+func TestRequestQueueIsBounded(t *testing.T) {
+	db := openDB("sqlite::memory:")
+	defer closeDB(db)
+	add := func(i int) {
+		transaction(db, func(tx DB) { requestAccount(tx, newAccount(fmt.Sprintf("user%d@example.invalid", i))) })
+	}
+	for i := range maxRequests {
+		add(i)
+	}
+	func() {
+		defer func() {
+			if rejected, ok := recover().(failure); !ok || rejected.status != 429 {
+				t.Fatal("full queue should reject new requests")
+			}
+		}()
+		add(maxRequests)
+	}()
+	// Expired requests free their place.
+	done(db.Exec("UPDATE signup_requests SET expires=0"))
+	add(maxRequests)
+	var n int64
+	done(db.Table("signup_requests").Count(&n))
+	if n != 1 {
+		t.Fatal("expired requests were kept")
+	}
 }

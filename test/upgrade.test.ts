@@ -56,7 +56,8 @@ test('upgrading an existing SQLite file preserves logins and Sync records', asyn
     const upgraded = new SQLite(database, { readonly: true });
     try {
       const result = upgraded.prepare('SELECT name FROM foxescape_migrations ORDER BY id').all();
-      assert.equal(result.length, 9);
+      assert.equal(result.length, 10);
+      assert.equal(upgraded.prepare("SELECT name FROM sqlite_master WHERE name = 'invites'").get(), undefined);
       assert.deepEqual(result[0], { name: 'Initial1798416000000' });
     } finally { upgraded.close(); }
   } finally {

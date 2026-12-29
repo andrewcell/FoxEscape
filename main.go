@@ -76,8 +76,8 @@ func main() {
 		}
 		return
 	}
-	if action != "serve" && action != "prune" && action != "migrate" && action != "setup" && ((action != "invite" && action != "revoke") || len(os.Args) != 3) {
-		panic("Usage: foxescape [serve|healthcheck|prune|migrate|setup|invite EMAIL|revoke EMAIL]")
+	if action != "serve" && action != "prune" && action != "migrate" && action != "setup" && ((action != "approve" && action != "revoke") || len(os.Args) != 3) {
+		panic("Usage: foxescape [serve|healthcheck|prune|migrate|setup|approve EMAIL|revoke EMAIL]")
 	}
 	s := &server{store: newStore()}
 	if action == "serve" {
@@ -111,14 +111,16 @@ func main() {
 		return
 	case "prune":
 		return
-	case "invite":
-		fmt.Println("One-time invitation (24 h):", invite(s.db, normalize(os.Args[2])))
+	case "approve":
+		email := normalize(os.Args[2])
+		approve(s.db, "email", email)
+		fmt.Println("Approved account:", email)
 		return
 	case "revoke":
 		email := normalize(os.Args[2])
 		var count int64
 		transaction(s.db, func(tx DB) {
-			done(tx.Exec("DELETE FROM invites WHERE email = ?", email))
+			done(tx.Exec("DELETE FROM signup_requests WHERE email = ?", email))
 			for _, table := range []string{"admin_sessions", "account_sessions", "sessions"} {
 				count += done(tx.Exec("DELETE FROM "+table+" WHERE uid IN (SELECT uid FROM users WHERE email = ?)", email))
 			}
@@ -165,7 +167,7 @@ func (s *server) serve(host, port string) {
 
 func (s *server) prune() {
 	t := now()
-	for _, table := range []string{"setup_codes", "invites", "sessions", "admin_sessions", "account_sessions", "tokens", "refresh_tokens", "codes", "nonces", "sync_grants", "sync_batches", "sync_records"} {
+	for _, table := range []string{"setup_codes", "signup_requests", "sessions", "admin_sessions", "account_sessions", "tokens", "refresh_tokens", "codes", "nonces", "sync_grants", "sync_batches", "sync_records"} {
 		done(s.db.Exec("DELETE FROM "+table+" WHERE expires <= ?", t))
 	}
 	s.store.collect(s.db)

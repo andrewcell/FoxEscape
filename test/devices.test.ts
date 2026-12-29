@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createApp, openDB, CLIENT, credentials, digest, invite, login, prune, random, SYNC } from './support.ts';
+import { createApp, openDB, CLIENT, credentials, digest, login, prune, random, SYNC } from './support.ts';
 import { Accounts, AccountSessions, AdminSessions, Owners, Collections, Records, Sessions, StorageGrants } from './entities.ts';
 
 test('ordinary visits open My account and Firefox Sync requests open the WebChannel client', async t => {
@@ -72,7 +72,7 @@ for (const url of ['sqlite::memory:', process.env.TEST_POSTGRES_URL, process.env
     const session = '/v1/session/status';
     const auth = (token: string) => 'Bearer fxs_' + credentials(token).id;
     const admin = await login(db, { ...owner, setupCode: await db.cli('setup') }, true);
-    const first = await login(db, { ...user, invite: await invite(db, user.email), deviceName: 'Lab PC' }, true);
+    const first = await login(db, { ...user, deviceName: 'Lab PC' }, true);
     const second = await login(db, user, false);
     const a = auth(first.sessionToken), b = auth(second.sessionToken);
     const { cookie: account, body } = await call(browser + 'login', user);
