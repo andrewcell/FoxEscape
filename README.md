@@ -72,5 +72,3 @@ The default Compose volume is `foxescape-data`. See the [environment example](.e
 [Windows Group Policy guide in Korean](deploy/ad/README.md) · [Compose configuration](docker-compose.yml)
 
 FoxEscape is an independent project unaffiliated with Mozilla. A project license has yet to be selected. See [third-party notices](THIRD_PARTY_NOTICES.md).
-
-**Topics** `firefox` `firefox-sync` `self-hosted` `sync-server` `firefox-accounts` `golang` `docker-compose` `sqlite` `postgresql` `mysql` `s3-compatible`

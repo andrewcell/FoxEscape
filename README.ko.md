@@ -72,5 +72,3 @@ Compose의 기본 데이터는 `foxescape-data` 볼륨에 저장됩니다. Postg
 [Windows 그룹 정책 배포](deploy/ad/README.md) · [Compose 설정](docker-compose.yml)
 
 FoxEscape는 Mozilla와 제휴하지 않은 독립 프로젝트입니다. 프로젝트 라이선스는 아직 정하지 않았습니다. [외부 라이브러리 고지](THIRD_PARTY_NOTICES.md)
-
-**주제** `firefox` `firefox-sync` `self-hosted` `sync-server` `firefox-accounts` `golang` `docker-compose` `sqlite` `postgresql` `mysql` `s3-compatible`
