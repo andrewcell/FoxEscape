@@ -12,7 +12,7 @@ Sync bookmarks, history and open tabs across your devices through your own serve
 
 Upgrading an existing installation? Start with [backups and upgrades](EXTRA.en.md#backups-and-upgrades).
 
-Choose one deployment method · [Docker Compose](#docker-compose) · [Standalone](#standalone) · [Linux systemd](EXTRA.en.md#systemd)
+Choose one deployment method · [Download and run](#standalone) · [Docker Compose](#docker-compose) · [Build from source](#build-from-source) · [Linux systemd](EXTRA.en.md#systemd)
 
 ## Docker Compose
 
@@ -40,6 +40,41 @@ docker compose --env-file .env.compose exec foxescape foxescape setup
 ```
 
 ## Standalone
+
+### Download and run
+
+Choose **one executable** from [GitHub Releases](https://github.com/andrewcell/FoxEscape/releases). The web UI and SQLite support are built in. You can run FoxEscape without Docker, Go or Node.js.
+
+| Platform | [v0.1.0-beta.1](https://github.com/andrewcell/FoxEscape/releases/tag/v0.1.0-beta.1) |
+| --- | --- |
+| Windows | [x64](https://github.com/andrewcell/FoxEscape/releases/download/v0.1.0-beta.1/foxescape-windows-x64.exe) · [ARM64](https://github.com/andrewcell/FoxEscape/releases/download/v0.1.0-beta.1/foxescape-windows-arm64.exe) |
+| macOS | [Apple Silicon and Intel](https://github.com/andrewcell/FoxEscape/releases/download/v0.1.0-beta.1/foxescape-macos-universal) |
+| Linux | [x64](https://github.com/andrewcell/FoxEscape/releases/download/v0.1.0-beta.1/foxescape-linux-x64) · [ARM64](https://github.com/andrewcell/FoxEscape/releases/download/v0.1.0-beta.1/foxescape-linux-arm64) |
+
+Verify the file against [SHA256SUMS](https://github.com/andrewcell/FoxEscape/releases/download/v0.1.0-beta.1/SHA256SUMS). Windows builds are unsigned and the macOS build is not notarized. Save it in a writable folder as `foxescape.exe` on Windows or `foxescape` on macOS and Linux. Open a terminal in that folder.
+
+**For a public server**, [configure your HTTPS proxy and set `PUBLIC_URL`](EXTRA.en.md#2-set-the-environment) before the first registration. Keep that URL unchanged. For a local trial, run the commands below with the defaults.
+
+**Windows PowerShell**
+
+```powershell
+.\foxescape.exe setup  # First installation only
+.\foxescape.exe serve
+```
+
+**macOS and Linux**
+
+```sh
+chmod +x ./foxescape
+./foxescape setup  # First installation only
+./foxescape serve
+```
+
+Keep the terminal open. Within 15 minutes, enter the setup code at [http://127.0.0.1:3030/admin](http://127.0.0.1:3030/admin) locally or at `/admin` on your public domain. Restrict access until you register the first administrator.
+
+The default database is `data/foxescape.sqlite` under the working directory. To restart, use the same folder and environment and run only the `serve` command. When upgrading, back up the data and replace only the executable.
+
+### Build from source
 
 On Linux, install Go 1.27.5+, a C compiler, Node.js 24.14+ and npm. Point your HTTPS reverse proxy to `http://127.0.0.1:3030` on the same server. From the folder containing `go.mod`, replace the example domain and run these commands.
 
