@@ -1,8 +1,10 @@
 // Run in the head before the stylesheet so returning visitors see their saved theme on first paint.
 const storageKey = 'foxescape.theme';
 
+const themes = ['flat', 'glass', 'gingerbread', 'cheetah'];
+
 export function chooseTheme(value: string | null) {
-  return value === 'flat' || value === 'glass' || value === 'gingerbread' ? value : 'classic';
+  return value && themes.includes(value) ? value : 'classic';
 }
 
 function initTheme() {
