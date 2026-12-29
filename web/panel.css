@@ -154,6 +154,7 @@ h2 + div,#devices,#requests { margin-top:16px }
 .tag {
   background:#fce4be; color:#813607; font-size:12px; margin-left:8px;
   border:1px solid #e2b985; border-radius:5px; padding:2px 7px; box-shadow:inset 0 1px #fff9;
+  display:inline-block; white-space:nowrap;
 }
 .rename { gap:8px; margin:0 0 16px }
 .rename input { margin:0 }
@@ -579,10 +580,10 @@ h2 + div,#devices,#requests { margin-top:16px }
 
 /* Gingerbread lays My account out as a single phone-width column. */
 :root[data-theme="gingerbread"]:has(#account-page) {
-  & nav { width:min(100% - 24px,456px); gap:8px }
+  & nav { width:min(100% - 24px,464px); gap:8px }
   & #host { display:none }
   & nav .brand { margin-right:auto }
-  & #theme { width:124px }
+  & #theme { width:144px }
   & #menu-button { display:block }
   &:has(#dashboard[hidden]) #menu-button { display:none }
   & #account-page { width:min(100%,480px); padding:0 0 40px }
