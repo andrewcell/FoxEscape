@@ -281,7 +281,7 @@ func (c *request) accountRequest() any {
 	case "POST /v1/account/device":
 		return c.register(s)
 	case "GET /v1/account/devices", "GET /v1/account/attached_clients":
-		return devices(c.db, s.UID, s.Device, c.path)
+		return devices(c.db, s.UID, s.SID, c.path)
 	case "POST /v1/account/device/destroy":
 		return c.changeDevice(s.UID, false)
 	case "GET /v1/account/device/commands":

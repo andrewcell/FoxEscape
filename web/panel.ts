@@ -89,7 +89,7 @@ export function item(parent: HTMLElement, email: string, meta: Label, admin = fa
 }
 
 
-export type Device = { id: string; name: string; type: string; lastAccessTime: number; expires: number };
+export type Device = { id: string; name: string; type: string; lastAccessTime: number; expires: number; isCurrentDevice?: boolean };
 export function displayDevices(devices: Device[], change: (op: 'rename' | 'disconnect', id: string, name?: string) => Promise<void>) {
   const list = el('devices');
   list.replaceChildren();
@@ -100,6 +100,19 @@ export function displayDevices(devices: Device[], change: (op: 'rename' | 'disco
     const button = item(list, d.name, () =>
       (type ? t(type) : d.type) + ' · ' + d.id.slice(-6) + ' · ' + t('lastSeen', date(d.lastAccessTime)));
     const row = list.lastElementChild!;
+    if (el('account-page')) {
+      const info = row.firstElementChild!;
+      if (d.isCurrentDevice) {
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        setText(tag, 'currentDevice');
+        info.querySelector('b')!.after(tag);
+      }
+      const expiry = document.createElement('div');
+      expiry.className = 'meta';
+      setText(expiry, () => t('syncExpiry', date(d.expires)));
+      info.append(expiry);
+    }
     const form = document.createElement('form');
     form.className = 'rename';
     form.hidden = true;

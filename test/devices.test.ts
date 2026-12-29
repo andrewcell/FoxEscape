@@ -60,7 +60,11 @@ for (const url of ['sqlite::memory:', process.env.TEST_POSTGRES_URL, process.env
     await call(browser + 'firefox', {}, a, 401);
     await call(session, undefined, account, 401);
     await call(browser + 'login', user, '', 403, 'https://other.invalid');
-    assert.deepEqual((await call(overview, undefined, account)).body.devices, []);
+    const empty = (await call(overview, undefined, account)).body;
+    assert.deepEqual(empty.devices, []);
+    assert.deepEqual(empty.collections, []);
+    assert.equal(empty.modified, 0);
+    assert.ok(empty.webExpires > Date.now() && empty.webExpires <= Date.now() + 3600000);
     assert.equal(await db.use(em => em.countBy(Sessions, { uid: first.uid })), 2);
 
     const device = { name: 'Firefox', type: 'desktop' };
@@ -71,7 +75,11 @@ for (const url of ['sqlite::memory:', process.env.TEST_POSTGRES_URL, process.env
     await call(browser + 'firefox', { uid: admin.uid }, '', 401);
     const linked = await call(browser + 'firefox', { uid: admin.uid }, a);
     assert.deepEqual(linked.body, {});
-    assert.equal((await call(overview, undefined, linked.cookie)).body.email, user.email);
+    const current = (await call(overview, undefined, linked.cookie)).body;
+    assert.equal(current.email, user.email);
+    assert.deepEqual(current.devices.filter((d: { isCurrentDevice?: boolean }) => d.isCurrentDevice)
+      .map((d: { id: string }) => d.id), [id]);
+    assert.ok(current.devices.every((d: object) => !('sid' in d)));
     await call('/api/admin/overview', undefined, linked.cookie, 401);
     const linkedB = await call(browser + 'firefox', {}, b);
     await call(browser + 'logout', {}, linkedB.cookie);
@@ -111,6 +119,7 @@ for (const url of ['sqlite::memory:', process.env.TEST_POSTGRES_URL, process.env
       assert.ok(await em.existsBy(Owners, { uid, owner: ownerKey }));
       await em.insert(Collections, { owner: ownerKey, bucket, modified: 1 });
       await em.insert(Records, { owner: ownerKey, bucket, rid: 'test', payload: '테스트', expires: Date.now()+60000, modified: 1 });
+      await em.insert(Records, { owner: ownerKey, bucket, rid: 'expired', payload: 'expired', expires: 1, modified: 2 });
     });
     await call(disconnect, { id }, account);
     await call(overview, undefined, linked.cookie, 401);
@@ -122,6 +131,9 @@ for (const url of ['sqlite::memory:', process.env.TEST_POSTGRES_URL, process.env
     const after = await list();
     assert.equal(after.records, 1);
     assert.equal(after.bytes, Buffer.byteLength('테스트'));
+    assert.deepEqual(after.collections, [{ name: bucket, records: 1, bytes: after.bytes, latest: 10 }]);
+    const adminWeb = await call(browser + 'login', owner);
+    assert.deepEqual((await call(overview, undefined, adminWeb.cookie)).body.collections, []);
     assert.deepEqual(after.devices.map((d: { name: string }) => d.name), ['노트북']);
     await call('/api/admin/devices/disconnect', { uid, id: next }, panel);
     await call(session, undefined, b, 401);

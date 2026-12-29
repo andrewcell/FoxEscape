@@ -33,7 +33,11 @@ func (c *request) manage(role string) any {
 	require(e == nil && hex64.MatchString(cookie.Value), 401, 110, "Web session required")
 	hash := digest(cookie.Value)
 	table := role + "_sessions"
-	var s struct{ UID string }
+	var s struct {
+		UID     string
+		SID     string `gorm:"column:sid"`
+		Expires int64
+	}
 	require(one(c.db.Table(table).Where("hash=? AND expires>?", hash, now()), &s), 401, 110, "Web session expired")
 	if role == "admin" {
 		check(isAdmin(c.db, s.UID), 401, 110)
@@ -49,14 +53,21 @@ func (c *request) manage(role string) any {
 		var user account
 		done(c.db.Table("users").Where("uid=?", s.UID).Take(&user))
 		var records, bytes int64
+		collections := make([]M, 0)
 		var owner syncOwner
 		if one(c.db.Table("sync_owners").Where("uid=?", s.UID), &owner) {
 			for _, row := range usage(c.db, owner.Owner) {
 				records += row.Total
 				bytes += row.Bytes
+				// Sync uses hundredths of a second. Dashboard dates use milliseconds.
+				collections = append(collections, M{"name": row.Bucket, "records": row.Total, "bytes": row.Bytes, "latest": row.Latest * 10})
 			}
 		}
-		return M{"email": user.Email, "created": user.Generation, "admin": isAdmin(c.db, s.UID), "records": records, "bytes": bytes, "devices": devices(c.db, s.UID, "", "")}
+		return M{
+			"email": user.Email, "created": user.Generation, "admin": isAdmin(c.db, s.UID),
+			"webExpires": s.Expires, "devices": devices(c.db, s.UID, s.SID, ""),
+			"records": records, "bytes": bytes, "modified": owner.Modified * 10, "collections": collections,
+		}
 	case "POST /api/account/devices/rename", "POST /api/account/devices/disconnect":
 		return c.changeDevice(s.UID, strings.HasSuffix(c.path, "/rename"))
 	case "GET /api/admin/overview":
@@ -119,6 +130,9 @@ func (s session) info(current bool, path string) M {
 	row := M{"id": s.Device, "name": name, "type": s.Type, "lastAccessTime": s.Seen}
 	if path == "" {
 		row["expires"] = s.Expires
+		if current {
+			row["isCurrentDevice"] = true
+		}
 	} else {
 		row["isCurrentDevice"] = current
 		row["location"] = M{}
@@ -128,12 +142,12 @@ func (s session) info(current bool, path string) M {
 	return row
 }
 
-func devices(db DB, uid, current, path string) []M {
+func devices(db DB, uid, currentSID, path string) []M {
 	var rows []session
-	done(db.Table("sessions").Select("device,name,label,type,seen,expires").Where("uid=? AND device IS NOT NULL AND expires>?", uid, now()).Order("seen DESC,device ASC").Find(&rows))
+	done(db.Table("sessions").Select("sid,device,name,label,type,seen,expires").Where("uid=? AND device IS NOT NULL AND expires>?", uid, now()).Order("seen DESC,device ASC").Find(&rows))
 	out := make([]M, 0, len(rows))
 	for _, s := range rows {
-		out = append(out, s.info(s.Device == current, path))
+		out = append(out, s.info(currentSID != "" && s.SID == currentSID, path))
 	}
 	return out
 }

@@ -216,7 +216,9 @@ docker compose --env-file .env.compose exec foxescape foxescape revoke user@exam
 
 A connected desktop browser opens My account directly from the sign-in or setup page. Use `/connect#guide` to read setup instructions. A verified registered device can start a one-hour web session at `/settings` or `/settings/clients`. Other browsers require email and password. Signing out of the web dashboard pauses automatic web sign-in and leaves Sync active.
 
-- View the registration date, devices, active record count and bytes of stored payloads. Device activity updates at most once per minute. The last six characters of a device ID help distinguish similar names. Renaming changes the server label.
+- Check your role, registration date and web session expiry. **Last server change** shows when your Sync data last changed on the server. A successful sync with no changes leaves this time unchanged.
+- **Sync storage by collection** shows the number of unexpired records, payload size, share of total storage and the latest update among those records. Counts can differ from the number of items in Firefox. The dashboard keeps bookmark URLs and saved passwords out of the report.
+- **This device** marks the Firefox session used for automatic sign-in. Signing in with an email and password leaves all devices unmarked. Each device’s Sync session expires independently of the web session. Device activity updates at most once per minute. The last six characters of a device ID help distinguish similar names. Renaming changes the server label.
 - At `/connect_another_device`, scan the QR code or copy the link. Both contain only the public `/connect` setup address. Configure the new device and use the existing account without another invitation.
 - Disconnecting revokes that device’s Sync session, linked web sessions, OAuth grants and storage access. Other devices, server records and local copies remain available. To reconnect, sign out of Firefox and sign in again.
 

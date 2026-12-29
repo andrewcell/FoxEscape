@@ -163,7 +163,38 @@ h2 + div,#devices { margin-top:16px }
 .row .actions { flex-shrink:0 }
 #device-panel { scroll-margin-top:70px }
 #account-page { max-width:860px }
-#identity + a { margin-left:8px }
+#account-page .identity { margin-top:14px; color:var(--ink); font-size:16px }
+.identity a { margin-left:8px }
+.account-dates {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px;
+  margin:18px 0 0; padding-top:14px; border-top:1px solid var(--line,#d8cdbb);
+}
+.account-dates dt,#collections :is(.latest,.share) { font-size:13px; color:var(--muted) }
+.account-dates dd { margin:2px 0 0; font-size:14px; font-weight:550 }
+#collections { list-style:none; padding:0; margin:0; font-variant-numeric:tabular-nums }
+#collections li {
+  display:grid; grid-template-columns:minmax(0,1fr) auto minmax(150px,26%);
+  align-items:center; gap:20px; padding:14px 0; border-top:1px solid var(--line,#d8cdbb);
+}
+#collections li:first-child,#no-collections { margin-top:16px }
+#collections li:last-child { padding-bottom:0 }
+#collections :is(.quantity,.amount) { font-size:14px; text-align:right }
+#collections .share { margin-left:4px }
+#collections progress {
+  display:block; width:100%; height:6px; margin-top:6px; border:none; border-radius:8px;
+  overflow:hidden; appearance:none; background:#98501a21; accent-color:#dc560b;
+}
+#collections progress::-webkit-progress-bar { background:transparent }
+#collections progress::-webkit-progress-value { background:#dc560b; border-radius:8px }
+#collections progress::-moz-progress-bar { background:#dc560b; border-radius:8px }
+@media(max-width:700px) {
+  .account-dates { grid-template-columns:1fr; gap:7px }
+  .account-dates div { display:flex; justify-content:space-between; align-items:baseline; gap:10px }
+  .account-dates dd { text-align:right }
+  #collections li { grid-template-columns:1fr auto; gap:6px }
+  #collections li > div:first-child { grid-column:1/-1 }
+  #collections .quantity { text-align:left }
+}
 
 /* Standalone sign-in console. */
 #entry { display:grid; grid-template-columns:minmax(0,1fr); place-items:center; padding:32px 16px 42px }

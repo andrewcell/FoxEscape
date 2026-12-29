@@ -267,8 +267,8 @@ func (s *storage) list(q url.Values, ids []string) []any {
 }
 
 type totals struct {
-	Bucket       string
-	Total, Bytes int64
+	Bucket               string
+	Total, Bytes, Latest int64
 }
 
 func usage(db DB, owner int64) []totals {
@@ -277,7 +277,7 @@ func usage(db DB, owner int64) []totals {
 		size = "length(cast(payload AS blob))"
 	}
 	var rows []totals
-	done(db.Raw(`SELECT bucket,count(*) AS total,sum(coalesce(o.bytes,`+size+`)) AS bytes FROM sync_records r
+	done(db.Raw(`SELECT bucket,count(*) AS total,max(r.modified) AS latest,sum(coalesce(o.bytes,`+size+`)) AS bytes FROM sync_records r
  LEFT JOIN sync_objects o ON r.object_key=o.object_key WHERE owner=? AND expires>? GROUP BY bucket`, owner, now()).Scan(&rows))
 	return rows
 }

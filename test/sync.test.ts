@@ -59,7 +59,8 @@ for (const url of ['sqlite::memory:', 'filesystem', 's3', process.env.TEST_POSTG
     });
     async function account() {
       const email = random(8) + '@example.invalid';
-      const user = await login(db, { email, authPW: random(), ...(users.length ? { invite: await invite(db, email) } : { setupCode: await db.cli('setup') }) }, true);
+      const authPW = random();
+      const user = await login(db, { email, authPW, ...(users.length ? { invite: await invite(db, email) } : { setupCode: await db.cli('setup') }) }, true);
       users.push(user.uid);
       const auth = 'Bearer fxs_' + credentials(user.sessionToken).id;
       const oauth = await fetch(local + '/v1/oauth/token', {
@@ -74,7 +75,15 @@ for (const url of ['sqlite::memory:', 'filesystem', 's3', process.env.TEST_POSTG
       const token = await (await exchange(kid)).json();
       assert.equal(token.api_endpoint, origin + '/1.5/' + token.uid);
       assert.equal((await exchange(user.generation + '-' + 'A'.repeat(22))).status, 401);
-      return { ...token, auth };
+      const overview = async () => {
+        const login = await fetch(local + '/api/account/login', {
+          method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ email, authPW })
+        });
+        assert.equal(login.status, 200);
+        const cookie = login.headers.get('set-cookie')!.split(';')[0];
+        return (await fetch(local + '/api/account/overview', { headers: { cookie } })).json();
+      };
+      return { ...token, auth, overview };
     }
     const user = await account(), other = await account();
     const base = '/1.5/' + user.uid;
@@ -117,6 +126,10 @@ for (const url of ['sqlite::memory:', 'filesystem', 's3', process.env.TEST_POSTG
       assert.deepEqual(await (await call('GET', '/info/collection_usage')).json(), { bookmarks: 5 / 1024 });
     }
     const beforeRace = external ? (await (await call('GET', all)).json()).bookmarks : first;
+    const overview = await user.overview();
+    assert.equal(overview.modified, Math.round(beforeRace * 1000));
+    assert.deepEqual(overview.collections, [{ name: 'bookmarks', records: 1, bytes: 5, latest: overview.modified }]);
+    assert.deepEqual((await other.overview()).collections, []);
     const race = await Promise.all(['v2','v3'].map(payload => {
       const body = JSON.stringify({payload});
       return fetch(local + base + path + '/aaa', { method: 'PUT', body, headers: {

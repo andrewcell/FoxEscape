@@ -60,6 +60,7 @@ const proxy = createServer(async (req, res) => {
         if (location.pathname === '/settings') {
           await wait(() => !el('dashboard').hidden, 'automatic Firefox sign-in');
           if (document.documentElement.lang !== 'ko') throw Error('remembered language');
+          if (el('devices').querySelector('.tag')?.textContent !== '이 기기') throw Error('linked device badge');
           document.querySelector('a.primary').click();
           return;
         }
@@ -91,6 +92,9 @@ const proxy = createServer(async (req, res) => {
           await wait(() => rows().length === 1 && el('sessions').textContent === '1', 'disconnect');
         } else {
           const target = rows().find(r => r.textContent.includes('Second PC'));
+          if (el('devices').querySelector('.tag')) throw Error('unexpected device badge on password login');
+          select('language', 'ko');
+          if (!el('collections').textContent.includes('북마크')) throw Error('Korean collection label');
           target.querySelector('.secondary').click();
           const form = target.nextElementSibling;
           await wait(() => !form.hidden, 'rename form');
@@ -98,6 +102,8 @@ const proxy = createServer(async (req, res) => {
           select('theme', 'flat');
           select('language', 'en');
           if (document.documentElement.dataset.theme !== 'flat') throw Error('flat theme');
+          if (!el('collections').textContent.includes('Bookmarks') || !el('collections').querySelector('progress') ||
+              !el('web-expires').textContent || !target.textContent.includes('Sync session expires')) throw Error('localized account details');
           if (form.querySelector('input').value !== 'Renamed PC' ||
               target.querySelector('.danger').textContent !== 'Disconnect' ||
               !target.querySelector('.meta').textContent.includes('Last active')) throw Error('localized device actions');
@@ -106,6 +112,7 @@ const proxy = createServer(async (req, res) => {
         }
         el('logout').click();
         await wait(() => !el('auth').hidden, 'logout');
+        if (!admin && (el('collections').childElementCount || el('web-expires').textContent)) throw Error('stale details');
         if (admin) await fetch('${fixture}', {method:'POST', body:'panels-ok'});
         else location.assign('/admin#${fixture}');
       })().catch(e => fetch('${fixture}', {method:'POST', body:'UI failed: ' + e.message}));
