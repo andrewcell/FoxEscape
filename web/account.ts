@@ -1,5 +1,6 @@
 import { language, setText, t, UIError, type Key } from './i18n.ts';
 import { resumeAccount, setSignedOut, signInAdmin } from './firefox.ts';
+import { initGingerbread } from './gingerbread.ts';
 import { derive } from './keys.ts';
 import { date, displayDevices, el, input, message, run, webRequest, type Device } from './panel.ts';
 
@@ -14,6 +15,8 @@ const collectionNames = new Map<string, Key>([
   ['addresses', 'addresses'], ['creditcards', 'creditcards'], ['clients', 'clients'], ['meta', 'meta'], ['crypto', 'crypto']
 ]);
 const request = webRequest(showLogin, resumeAccount);
+
+initGingerbread();
 
 function showLogin() {
   el('sync').hidden = false;

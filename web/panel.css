@@ -289,6 +289,9 @@ h2 + div,#devices,#requests { margin-top:16px }
   #share canvas { forced-color-adjust:none }
 }
 
+/* Controls that only the Gingerbread layout of My account uses. */
+#tabs,#menu-button,.open { display:none }
+
 /* The theme picker uses the same native keyboard controls as the language picker. */
 .preferences { display:flex; align-items:center; gap:8px; margin-left:auto; max-width:100% }
 .theme-control { position:relative; display:flex; align-items:center; margin:0; min-width:0 }
@@ -571,6 +574,105 @@ h2 + div,#devices,#requests { margin-top:16px }
   & #collections progress { height:9px; border-radius:5px; background:linear-gradient(#9d9e9d,#5a5d5a 75%,#747674) }
   & #collections progress::-webkit-progress-value { background:linear-gradient(#ffd300,#ffb600 75%,#ffcb00); border-radius:5px }
   & #collections progress::-moz-progress-bar { background:linear-gradient(#ffd300,#ffb600 75%,#ffcb00); border-radius:5px }
+}
+
+/* Gingerbread lays My account out as a single phone-width column. */
+:root[data-theme="gingerbread"]:has(#account-page) {
+  & nav { width:min(100% - 24px,456px); gap:8px }
+  & #host { display:none }
+  & nav .brand { margin-right:auto }
+  & #theme { width:124px }
+  & #menu-button { display:block }
+  &:has(#dashboard[hidden]) #menu-button { display:none }
+  & #account-page { width:min(100%,480px); padding:0 0 40px }
+  & #account-page:has(#dashboard:not([hidden])) { min-height:calc(100vh - 56px); border-inline:1px solid #2a2a2a }
+  & #auth { margin:24px 12px 0 }
+  & #notice:not(:empty) { margin:12px }
+  & #account-header { position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%) }
+
+  & #tabs { display:flex; margin:0; border-bottom:3px solid #6f6f6f }
+  & #tabs button {
+    --face:linear-gradient(#303030,#161616);
+    flex:1; min-width:0; padding:15px 6px 12px; font-size:15px; color:#bebebe; text-shadow:none;
+    border:0; border-right:1px solid #000; border-radius:0; box-shadow:none;
+  }
+  & #tabs [aria-pressed="true"] { --face:linear-gradient(#5a5a5a,#6f6f6f); color:#fff; font-weight:700 }
+  & #tabs button:is(:active,:focus-visible) { --face:var(--lit); color:#1a1a1a }
+  & #tabs button:focus-visible { outline-offset:-3px; outline-color:#fff }
+  & [data-view="devices"] > [data-panel]:not([data-panel="devices"]),
+  & [data-view="usage"] > [data-panel]:not([data-panel="usage"]),
+  & [data-view="info"] > [data-panel]:not([data-panel="info"]) { display:none }
+  & #dashboard section[data-panel="devices"],& #dashboard #stats { margin-top:0 }
+
+  /* Device rows show a name. The rest moves into the dialog. */
+  & #dashboard section > #devices { margin-inline:0 }
+  & #devices > p,& #devices .rename { margin-inline:12px }
+  & #devices .row { position:relative; display:block; padding:19px 56px 19px 12px; border-color:var(--line) }
+  & #devices .row:last-child,& #devices .row:has(+ .rename:last-child[hidden]) { border-bottom:1px solid var(--line) }
+  & #devices .row :is(.meta,.actions) { display:none }
+  & #devices .row:has(.open:active) { background:var(--lit); color:#000 }
+  & .open {
+    display:block; position:absolute; inset:0; width:100%; padding:0; font-size:0;
+    background:none; border:0; border-radius:0; box-shadow:none;
+  }
+  & .open:is(:active,:focus-visible) { background:none; box-shadow:none }
+  & .open:focus-visible { outline-offset:-3px }
+  & .open::after {
+    content:""; position:absolute; right:12px; top:calc(50% - 15px); width:30px; height:30px;
+    border:1px solid #6b6b6b; border-radius:50%;
+    background:
+      linear-gradient(45deg,transparent 50%,#3d3d3d 50%) 9px 12px/6px 6px no-repeat,
+      linear-gradient(-45deg,transparent 50%,#3d3d3d 50%) 14px 12px/6px 6px no-repeat,
+      var(--face);
+  }
+
+  & #account-page #stats { grid-template-columns:1fr; padding:0; border-top:0 }
+  & #stats div { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 12px }
+  & #stats div+div { border:0; border-top:1px solid var(--line) }
+  & #stats strong { margin:0; font-size:20px }
+  & #account-page .identity { margin-top:0; padding:16px 0 }
+  & .account-dates { grid-template-columns:1fr; gap:0; margin-top:0; padding:0; border:0 }
+  & .account-dates div {
+    display:flex; align-items:baseline; justify-content:space-between; gap:12px;
+    padding:13px 0; border-top:1px solid var(--line);
+  }
+  & .account-dates div:last-child { border-bottom:1px solid var(--line) }
+  & .account-dates dd { text-align:right }
+  & #collections li { grid-template-columns:1fr auto; gap:6px }
+  & #collections li > div:first-child { grid-column:1/-1 }
+  & #collections .quantity { text-align:left }
+
+  /* Options menu, raised from the bottom edge. */
+  & #options:popover-open {
+    display:flex; inset:auto 0 0; width:min(100%,480px); margin:0 auto; padding:0;
+    background:linear-gradient(#2e2e2e,#0c0c0c); border:0; border-top:2px solid #8b8b8b; box-shadow:0 -4px 18px #000;
+  }
+  & #options > * {
+    --face:none; flex:1; min-width:0; padding:22px 8px; font-size:15px; color:#fff; text-align:center; text-shadow:none;
+    border:0; border-left:1px solid #4a4a4a; border-radius:0; box-shadow:none;
+  }
+  & #options > :first-child { border-left:0 }
+  & #options > :is(:active,:focus-visible) { --face:var(--lit); color:#1a1a1a }
+  & #options > :focus-visible { outline-offset:-3px; outline-color:#fff }
+
+  /* List dialog. */
+  & #device-menu {
+    width:min(100% - 32px,400px); padding:0; overflow:hidden; color:#000; background:#fff;
+    border:2px solid #a9a9a9; border-radius:7px; box-shadow:0 0 0 1px #000,0 6px 26px #000;
+  }
+  & #device-menu::backdrop { background:#000000a6 }
+  & #device-menu h2 { padding:13px 14px; font-size:19px; color:#fff; background:linear-gradient(#3a3a3a,#111) }
+  & #device-body { padding-top:8px }
+  & #device-body .meta { margin:0; padding:3px 14px; color:#4a4a4a }
+  & #device-body .actions { display:block; margin-top:9px }
+  & #device-body button {
+    --face:#fff; display:block; width:100%; padding:17px 14px; font-size:18px; text-align:left; text-shadow:none;
+    border:0; border-top:1px solid #cfcfcf; border-radius:0; box-shadow:none;
+  }
+  & #device-body button:is(:active,:focus-visible) { --face:var(--lit) }
+  & #device-body button:focus-visible { outline-offset:-3px; outline-color:#1a1a1a }
+  & #device-menu .bar { padding:8px; background:linear-gradient(#b9b9b9,#8f8f8f); border-top:1px solid #6b6b6b }
+  & #device-menu .bar button { display:block; width:60%; margin:auto; padding:10px }
 }
 }
 @media (prefers-reduced-transparency:reduce) {

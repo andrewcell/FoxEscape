@@ -30,6 +30,7 @@
 </select>
 </div>
 <a id="sync" href="/connect" data-i18n="syncGuide"></a>
+<button class="secondary" id="menu-button" type="button" popovertarget="options" data-i18n="menu"></button>
 <button hidden class="secondary" id="logout" data-i18n="logout"></button>
 </nav></header>
 <main id="account-page">
@@ -47,27 +48,32 @@
 <p hidden id="setup"><a href="/admin" data-i18n="firstAdmin"></a></p>
 <p><a href="/connect_another_device" data-i18n="newDevice"></a></p>
 </section>
-<div id="dashboard" hidden>
+<div id="dashboard" data-view="devices" hidden>
 <div class="line" id="account-header"><h1 data-i18n="myAccount"></h1>
 <div class="actions"><button class="secondary" id="refresh" data-i18n="refresh"></button>
-<a class="primary" href="/connect_another_device" data-i18n="addAction"></a></div></div>
-<p class="identity"><b id="identity"></b><span id="role" class="tag"></span> <a hidden id="admin" href="/admin" data-i18n="manageAccounts"></a></p>
-<dl class="account-dates">
+<a class="primary" id="add" href="/connect_another_device" data-i18n="addAction"></a></div></div>
+<div id="tabs" role="group" data-aria="views">
+<button type="button" data-view="devices" aria-pressed="true" data-i18n="tabDevices"></button>
+<button type="button" data-view="usage" aria-pressed="false" data-i18n="tabUsage"></button>
+<button type="button" data-view="info" aria-pressed="false" data-i18n="tabInfo"></button>
+</div>
+<p class="identity" data-panel="info"><b id="identity"></b><span id="role" class="tag"></span> <a hidden id="admin" href="/admin" data-i18n="manageAccounts"></a></p>
+<dl class="account-dates" data-panel="info">
 <div><dt data-i18n="joinedOn"></dt><dd id="created"></dd></div>
 <div><dt data-i18n="serverChanged"></dt><dd id="modified"></dd></div>
 <div><dt data-i18n="webExpiry"></dt><dd id="web-expires"></dd></div>
 </dl>
-<section id="stats" data-aria="syncStats">
+<section id="stats" data-panel="usage" data-aria="syncStats">
 <div><span data-i18n="deviceCount"></span><strong id="count"></strong></div>
 <div><span data-i18n="records"></span><strong id="records"></strong></div>
 <div><span data-i18n="storage"></span><strong id="usage"></strong></div>
 </section>
-<section>
+<section data-panel="devices">
 <h2 data-i18n="connectedDevices"></h2>
 <p data-i18n="deviceInfo"></p>
 <div id="devices"></div>
 </section>
-<section aria-labelledby="collection-title">
+<section data-panel="usage" aria-labelledby="collection-title">
 <h2 id="collection-title" data-i18n="collectionTitle"></h2>
 <p data-i18n="collectionHint"></p>
 <p id="no-collections" data-i18n="noCollections" hidden></p>
@@ -80,8 +86,14 @@
 </li>
 </template>
 </section>
-<p data-i18n="webLogoutHint"></p>
+<p data-panel="info" data-i18n="webLogoutHint"></p>
 </div>
 </main>
+<div id="options" popover></div>
+<dialog id="device-menu" aria-labelledby="device-title">
+<h2 id="device-title"></h2>
+<div id="device-body"></div>
+<div class="bar"><button type="button" class="secondary" data-i18n="close"></button></div>
+</dialog>
 </body>
 </html>

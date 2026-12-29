@@ -113,6 +113,13 @@ export function displayDevices(devices: Device[], change: (op: 'rename' | 'disco
       expiry.className = 'meta';
       setText(expiry, () => t('syncExpiry', date(d.expires)));
       info.append(expiry);
+      // Only Gingerbread shows this. It covers the row and opens the device dialog.
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'open';
+      open.setAttribute('aria-haspopup', 'dialog');
+      setText(open, () => t('deviceMenu', d.name));
+      row.append(open);
     }
     const form = document.createElement('form');
     form.className = 'rename';
