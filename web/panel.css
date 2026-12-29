@@ -579,7 +579,7 @@ h2 + div,#devices,#requests { margin-top:16px }
 }
 
 /* One view of My account at a time. web/layout.ts sets data-view. */
-:root:is([data-theme="gingerbread"],[data-theme="australis"]) {
+:root:is([data-theme="gingerbread"],[data-theme="cheetah"],[data-theme="australis"]) {
   & [data-view="devices"] > [data-panel]:not([data-panel="devices"]),
   & [data-view="usage"] > [data-panel]:not([data-panel="usage"]),
   & [data-view="info"] > [data-panel]:not([data-panel="info"]) { display:none }
@@ -713,21 +713,43 @@ h2 + div,#devices,#requests { margin-top:16px }
   & code { color:#7a2a00 }
   & :focus-visible { outline:3px solid #3b87d8; outline-offset:1px }
 
-  /* Menu bar. */
-  & body > header { border-bottom:1px solid #8d8d8d; box-shadow:0 2px 6px #0004 }
-  & nav { min-height:46px; padding:6px 0 }
-  & .brand { font-size:17px }
-  & .brand img,& #entry .brand img { width:30px; height:30px }
-  & nav a { color:#111 }
+  /* Menu bar, fixed to the top of the screen. */
+  & body > header { position:sticky; top:0; z-index:2; border-bottom:1px solid #8d8d8d; box-shadow:0 2px 6px #0004 }
+  & nav { width:100%; min-height:40px; padding:4px 14px; gap:4px 6px }
+  & .brand { font-size:16px }
+  & nav .brand { order:-3; width:126px; margin:0; gap:7px }
+  & .brand img { width:24px; height:24px }
+  & #entry .brand img { width:30px; height:30px }
+  & #host { flex:0 1 auto; margin-left:auto; padding:0 8px; font-size:12px }
+  & .preferences { gap:6px }
+  & nav .preferences { margin-left:0 }
+  & nav button { padding:5px 13px; font-size:13px }
+  & nav a:any-link { order:-1; padding:5px 10px; color:#111; font-size:14px; text-decoration:none; border-radius:3px }
+  & nav a:any-link:is(:hover,:focus-visible) { color:#fff; background:#2f6fd0 }
+  & #menu-button {
+    display:block; order:-2; padding:5px 11px; font-size:14px; color:#111; text-shadow:none;
+    background:none; border:0; border-radius:3px; box-shadow:none;
+  }
+  &:has(#dashboard[hidden]) #menu-button { display:none }
+  & #menu-button:hover,&:has(#options:popover-open) #menu-button { color:#fff; background:#2f6fd0; filter:none }
+  & #options:popover-open {
+    display:block; inset:40px auto auto 144px; min-width:180px; margin:0; padding:4px 0;
+    background:var(--panel); border:1px solid #9b9b9b; border-top:0; border-radius:0 0 5px 5px; box-shadow:0 7px 16px #0006;
+  }
+  & #options > * {
+    display:block; width:100%; padding:7px 20px; font-size:14px; line-height:1.4; text-align:left; color:#111; text-shadow:none;
+    background:none; border:0; border-radius:0; box-shadow:none;
+  }
+  & #options > :is(:hover,:active,:focus-visible) { color:#fff; background:#2f6fd0; filter:none; outline:none }
+  & #notice { top:52px }
+  & #device-panel { scroll-margin-top:60px }
 
-  /* Windows. The title bar and its three lights are decoration. */
+  /* Windows. The three lights are decoration. The page heading is the window title. */
   & :is(#auth,#dashboard,#entry main,#share section) {
     padding-top:calc(var(--inset) + 20px); border-color:#8a8a8a; border-radius:9px 9px 3px 3px;
   }
   & :is(#auth,#dashboard,#entry main,#share section)::before {
-    content:"FoxEscape"; content:"FoxEscape" / "";
-    inset:0 0 auto; width:auto; height:25px; transform:none;
-    font:13px/25px "Lucida Grande",system-ui,sans-serif; text-align:center; color:#222;
+    content:""; inset:0 0 auto; width:auto; height:25px; transform:none;
     border:0; border-bottom:1px solid #a3a3a3; border-radius:8px 8px 0 0; box-shadow:inset 0 1px 0 #fff;
     background:
       radial-gradient(circle at 50% 22%,#fffd 0 1.5px,transparent 3px) 11px 6px/13px 13px no-repeat,
@@ -739,8 +761,34 @@ h2 + div,#devices,#requests { margin-top:16px }
       linear-gradient(#ffffffd9,#ffffff40 48%,#d0d0d066 52%,#ffffff80),
       var(--panel);
   }
+  & :is(#auth,#share,#entry,#dashboard > .line:first-child) h1 {
+    position:absolute; top:0; left:76px; right:76px; margin:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+    font-size:13px; font-weight:400; line-height:25px; letter-spacing:0; text-align:center;
+  }
+  & #dashboard > .line:first-child { justify-content:flex-end }
+  & #dashboard > .line:first-child + #identity { max-width:calc(100% - 130px); margin-top:-31px }
+  & :is(#auth,#share) h1 + p { margin-top:0 }
   & #entry main { padding-top:25px }
   & #entry header { border-radius:0; padding-block:12px; background:none }
+
+  /* Icon toolbar for the views of My account. */
+  & #account-page #dashboard { padding-top:25px }
+  & #account-header { position:static; margin:0 }
+  & #tabs {
+    display:flex; gap:6px; margin:0 calc(-1 * var(--inset)); padding:7px 14px 6px;
+    background:linear-gradient(#ffffff8c,#ffffff26); border-bottom:1px solid #a3a3a3; box-shadow:0 1px 0 #fff;
+  }
+  & #tabs button {
+    display:grid; justify-items:center; gap:4px; min-width:82px; padding:6px 8px 5px; font-size:12px; color:#111;
+    background:none; border:1px solid transparent; border-radius:5px; box-shadow:none;
+  }
+  & #tabs button::before { content:""; width:32px; height:32px; background:linear-gradient(#9fd0fb,#3c86dc 52%,#1f5fb8 54%,#4d9bea) }
+  & #tabs button:active::before { filter:brightness(.7) }
+  & #tabs [data-view="devices"]::before { clip-path:path(evenodd,"M2 4H30V23H2ZM5 7V20H27V7ZM10 25H22V28H10Z") }
+  & #tabs [data-view="usage"]::before { clip-path:path("M3 17H10V28H3ZM12.5 10H19.5V28H12.5ZM22 4H29V28H22Z") }
+  & #tabs [data-view="info"]::before { clip-path:path("M16 3A6.5 6.5 0 1 1 15.99 3ZM4 28C4 20 9 17.5 16 17.5S28 20 28 28Z") }
+  & #tabs [aria-pressed="true"] { background:#0000001c; border-color:#00000030; box-shadow:inset 0 1px 3px #0003 }
+  & #account-page .identity { margin-top:20px }
 
   /* Gel buttons. */
   & :is(button,.primary) {
@@ -769,12 +817,31 @@ h2 + div,#devices,#requests { margin-top:16px }
   /* Grouped boxes and sheets. */
   & :is(#dashboard section,#guide) { border-color:#b4b4b4; box-shadow:inset 0 1px 2px #0000001f,0 1px 0 #fff }
   & #stats strong { color:#0b4ea8; font-weight:700 }
+  /* White list boxes with alternating rows. */
+  & :is(#devices,#accounts,#requests,#collections) { margin-top:14px; background:#fff; border:1px solid #9c9c9c; box-shadow:inset 0 1px 2px #0002 }
+  & :is(#devices,#accounts,#requests) > p { margin:0; padding:12px }
+  & :is(#devices,#accounts,#requests) > .row,& #collections li { margin:0; padding:12px; border:0 }
+  & :is(#devices,#accounts,#requests) > .row:nth-of-type(even),& #devices .row:nth-of-type(even) + .rename,& #collections li:nth-child(even) { background:#e9f1fc }
+  & #collections:empty { display:none }
+  & #devices .rename { margin:0; padding:4px 12px 14px }
   & .tag { color:#222; background:linear-gradient(#fff,#d9d9d9); border:1px solid #a9a9a9; border-radius:100px; padding-inline:9px }
   & #collections progress { height:11px; border:1px solid #8c8c8c; background:linear-gradient(#cfcfcf,#fff) }
   & #collections progress::-webkit-progress-value { background:var(--blue) }
   & #collections progress::-moz-progress-bar { background:var(--blue) }
   & output:not(:empty),& #notice:not(:empty) { background:#fffffff2; border-color:#9a9a9a; box-shadow:0 5px 16px #0005 }
   & output.error:not(:empty),& #notice.error:not(:empty) { color:#98100f; background:#fff3f1f7 }
+}
+
+@media(max-width:860px) {
+  :root[data-theme="cheetah"] nav .preferences { margin-left:auto }
+}
+@media(max-width:534px) {
+  :root[data-theme="cheetah"] {
+    & nav .preferences { margin:0 }
+    & :is(#auth,#share,#entry,#dashboard > .line:first-child) h1 { left:72px; right:8px; text-align:left }
+    & #tabs { justify-content:space-around; padding-inline:6px }
+    & #options:popover-open { inset:40px 14px auto auto }
+  }
 }
 
 /* Australis — a browser window with curved tabs, an address bar and a menu panel. */

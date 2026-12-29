@@ -1,5 +1,6 @@
 // Themes with their own My account layout. Gingerbread has tabs, a device dialog
 // and an options menu. Australis has tabs above the toolbar and a menu panel.
+// Cheetah has a menu bar and an icon toolbar.
 // Move the existing nodes and put them back for other themes. Handlers,
 // translations and typed text survive because nothing is copied or redrawn.
 import { el } from './panel.ts';
@@ -54,7 +55,7 @@ export function initLayout() {
 
   function apply() {
     if (!uses('gingerbread')) closeDevice();
-    if (uses('gingerbread', 'australis')) {
+    if (uses('gingerbread', 'australis', 'cheetah')) {
       restoreOptions ??= move([el('refresh'), el('add'), el('logout')], node => options.append(node));
     } else if (restoreOptions) {
       options.hidePopover();

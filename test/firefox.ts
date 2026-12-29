@@ -144,6 +144,13 @@ const proxy = createServer(async (req, res) => {
           el('menu-button').click();
           if (!shown(el('logout'))) throw Error('Australis menu panel');
           el('options').hidePopover();
+          select('theme', 'cheetah');
+          await wait(() => el('tabs').parentElement === el('dashboard'), 'icon toolbar');
+          if (!shown(el('stats')) || shown(target)) throw Error('kept view');
+          el('tabs').querySelector('[data-view="devices"]').click();
+          el('menu-button').click();
+          if (!shown(target) || !shown(el('logout'))) throw Error('Cheetah menu bar');
+          el('options').hidePopover();
           form.querySelector('input').value = 'Renamed PC';
           select('theme', 'flat');
           select('language', 'en');
