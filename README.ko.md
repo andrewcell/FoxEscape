@@ -4,7 +4,9 @@
 
 **한국어** · [English](README.md) · [상세 운영 가이드](EXTRA.md)
 
-Firefox에서 북마크, 방문 기록, 열린 탭을 내 서버로 동기화하세요. FoxEscape는 계정 관리와 Sync 저장소를 하나의 Go 서버에서 제공합니다.
+FoxEscape는 계정과 기기 관리 기능을 갖춘 Go 기반의 경량 셀프 호스팅 Firefox Sync 서버입니다.
+
+내 서버를 통해 여러 기기에서 북마크, 방문 기록, 열린 탭을 동기화하세요.
 
 **공개 베타** · 데스크톱 Firefox를 중심으로 테스트했습니다. 모바일은 실험 단계입니다. [보안 안내](SECURITY.md#한국어)를 확인하고 중요한 데이터는 별도로 백업하세요.
 
@@ -70,3 +72,5 @@ Compose의 기본 데이터는 `foxescape-data` 볼륨에 저장됩니다. Postg
 [Windows 그룹 정책 배포](deploy/ad/README.md) · [Compose 설정](docker-compose.yml)
 
 FoxEscape는 Mozilla와 제휴하지 않은 독립 프로젝트입니다. 프로젝트 라이선스는 아직 정하지 않았습니다. [외부 라이브러리 고지](THIRD_PARTY_NOTICES.md)
+
+**주제** `firefox` `firefox-sync` `self-hosted` `sync-server` `firefox-accounts` `golang` `docker-compose` `sqlite` `postgresql` `mysql` `s3-compatible`

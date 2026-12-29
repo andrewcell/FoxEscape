@@ -4,7 +4,9 @@
 
 **English** · [한국어](README.ko.md) · [Operations guide](EXTRA.en.md)
 
-Sync Firefox bookmarks, history and open tabs through your own server. FoxEscape runs account management and Sync storage in one Go service.
+A lightweight, self-hosted Firefox Sync server written in Go, with built-in account and device management.
+
+Sync bookmarks, history and open tabs across your devices through your own server.
 
 **Public beta** · Tested primarily with Firefox Desktop. Mobile support is experimental. Read the [security notes](SECURITY.md) and keep separate backups of important data.
 
@@ -70,3 +72,5 @@ The default Compose volume is `foxescape-data`. See the [environment example](.e
 [Windows Group Policy guide in Korean](deploy/ad/README.md) · [Compose configuration](docker-compose.yml)
 
 FoxEscape is an independent project unaffiliated with Mozilla. A project license has yet to be selected. See [third-party notices](THIRD_PARTY_NOTICES.md).
+
+**Topics** `firefox` `firefox-sync` `self-hosted` `sync-server` `firefox-accounts` `golang` `docker-compose` `sqlite` `postgresql` `mysql` `s3-compatible`
