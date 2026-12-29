@@ -54,19 +54,21 @@ export function channel<T = { ok: boolean }>(name: string, data: object, numeric
   });
 }
 
+export const desktopClient = '5882386c6d801776';
 type FirefoxUser = { sessionToken?: string; hasSyncKey?: boolean; primaryPasswordLocked?: boolean };
 
 // A valid session can survive the loss of the local Sync key. Only the server authenticates the session.
 export async function firefoxStatus() {
   if (!navigator.userAgent.includes('Firefox/')) return;
   try {
-    const result = await channel<{ signedInUser?: FirefoxUser }>('fxa_status', {});
-    const user = result?.signedInUser;
-    if (!user) return;
+    const result = await channel<{ clientId?: string; signedInUser?: FirefoxUser }>('fxa_status', {});
+    if (!result || (result.clientId && result.clientId !== desktopClient)) return;
+    // A connected channel can report a signed-out browser on the first visit.
+    const user = result.signedInUser;
     return {
-      authorization: user.sessionToken ? await sessionHeader(user.sessionToken) : undefined,
-      hasSyncKey: user.hasSyncKey,
-      locked: user.primaryPasswordLocked
+      authorization: user?.sessionToken ? await sessionHeader(user.sessionToken) : undefined,
+      hasSyncKey: user?.hasSyncKey,
+      locked: user?.primaryPasswordLocked
     };
   } catch { /* Firefox may be unconfigured, private or signed out. */ }
 }

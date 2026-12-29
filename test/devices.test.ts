@@ -4,6 +4,31 @@ import test from 'node:test';
 import { createApp, openDB, CLIENT, credentials, digest, invite, login, prune, random, SYNC } from './support.ts';
 import { Accounts, AccountSessions, AdminSessions, Owners, Collections, Records, Sessions, StorageGrants } from './entities.ts';
 
+test('ordinary visits open My account and Firefox Sync requests open the WebChannel client', async t => {
+  const db = await openDB('sqlite::memory:');
+  t.after(() => db.close());
+  const root = await db.start();
+  const page = async (path: string) => {
+    const response = await fetch(root + path);
+    assert.equal(response.status, 200);
+    return response.text();
+  };
+  const account = await page('/settings');
+  assert.match(account, /src="\/account\.js"/);
+  assert.doesNotMatch(account, /src="\/client\.js"|href="\/"/);
+  const entry = '?service=sync&context=oauth_webchannel_v1';
+  for (const path of ['/', '/?entrypoint=preferences', '/?service=sync', '/signin', '/signup', '/oauth',
+    '/oauth/signup', '/oauth/force_auth', '/oauth/signin', '/settings' + entry, '/' + entry + '&service=other',
+    '/' + entry + '&client_id=unknown', '/?context=oauth_webchannel_v1&service=relay']) {
+    assert.equal(await page(path), account, path);
+  }
+  for (const path of ['/' + entry + '&client_id=' + CLIENT, '/signup' + entry, '/signin' + entry,
+    '/?service=sync&context=fx_desktop_v3', '/oauth?context=oauth_webchannel_v1&client_id=' + CLIENT +
+      '&scope=' + encodeURIComponent(SYNC + ' profile')]) {
+    assert.match(await page(path), /src="\/client\.js"/, path);
+  }
+});
+
 for (const url of ['sqlite::memory:', process.env.TEST_POSTGRES_URL, process.env.TEST_MYSQL_URL]) {
   if (!url) continue;
   test(url.split(':')[0] + ' account dashboard and device lifecycle', async t => {

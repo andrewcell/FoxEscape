@@ -35,6 +35,9 @@ for (const client_id of [ANDROID, IOS]) {
       keys_jwk: base64url.encode(JSON.stringify(await exportJWK(pair.publicKey))) }).toString();
     const flow = mobileFlow(url);
     assert.ok(flow);
+    for (const path of ['/oauth', '/oauth/signup', '/oauth/signin', '/oauth/force_auth']) {
+      assert.match(await (await fetch(local + path + url.search)).text(), /src="\/client\.js"/);
+    }
     for (const suffix of ['&state=duplicate','&redirect_uri=https://example.invalid/','&client_id=fake']) {
       assert.equal(mobileFlow(new URL(url.href + suffix)), undefined);
     }

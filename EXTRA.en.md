@@ -15,7 +15,7 @@ The default configuration uses SQLite and automatic HTTPS. The Go binary include
 - Install [Docker Engine and Compose](https://docs.docker.com/engine/install/ubuntu/) on your Linux server. Verify the installation with `docker compose version`.
 - Replace `accounts.example.com` throughout this guide with your permanent hostname. Point its DNS A record at the public IPv4 address. If you publish an AAAA record, IPv6 must reach the same server.
 - Forward TCP ports 80 and 443 if the server is behind a router. See [Existing proxy](#existing-proxy) if those ports are in use.
-- **The first person to register becomes administrator.** Both `/admin` and `/signup` accept the first registration. Restrict access to the entire site until you have claimed your account.
+- **The first person to register becomes administrator.** Register at `/admin` or start registration from Firefox Sync settings. Restrict access to the entire site until you have claimed your account.
 
 ### 2. Download and configure
 
@@ -216,7 +216,9 @@ docker compose --env-file .env.compose exec foxescape foxescape revoke user@exam
 
 ## My account and devices
 
-A connected desktop browser opens My account directly from the sign-in or setup page. Use `/connect#guide` to read setup instructions. A verified registered device can start a one-hour web session at `/settings` or `/settings/clients`. Other browsers require email and password. Signing out of the web dashboard pauses automatic web sign-in and leaves Sync active.
+Opening the server address (`/`), `/settings` or `/settings/clients` shows **My account**. A registered Firefox device can start a one-hour web session automatically. Other browsers require email and password. Signing in on the web does not connect a new device. Signing out pauses automatic web sign-in and leaves Sync active.
+
+To connect a device or create an account with an invitation, start sign-in from **Firefox Settings → Sync**. The `/connect` link opens setup instructions only. The Sync page waits for Firefox to respond over WebChannel before showing the sign-in form.
 
 - Check your role, registration date and web session expiry. **Last server change** shows when your Sync data last changed on the server. A successful sync with no changes leaves this time unchanged.
 - **Sync storage by collection** shows the number of unexpired records, payload size, share of total storage and the latest update among those records. Counts can differ from the number of items in Firefox. The dashboard keeps bookmark URLs and saved passwords out of the report.
@@ -242,7 +244,7 @@ The scheme, hostname and port are part of key derivation. Keep the original orig
 
 ### If Sync turns off after restarting Firefox
 
-Check `about:sync-log` for `Can't find any credentials in the login manager` and `error.login.reason.account`. Unlock the Firefox Primary Password if enabled. Use Sync settings or `/signin` to restore the key with your original credentials. Restart and verify. If this repeats, check tools and policies that clear saved logins on exit.
+Check `about:sync-log` for `Can't find any credentials in the login manager` and `error.login.reason.account`. Unlock the Firefox Primary Password if enabled. Start sign-in from Firefox Settings → Sync to restore the key with your original credentials. Restart and verify. If this repeats, check tools and policies that clear saved logins on exit.
 
 ## Mobile email sign-in
 

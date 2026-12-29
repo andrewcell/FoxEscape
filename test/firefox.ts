@@ -36,7 +36,7 @@ const proxy = createServer(async (req, res) => {
     res.end(script + `
       if (document.documentElement.lang === 'ko' && document.querySelector('canvas').width > 100 && !document.querySelector('form') &&
           document.getElementById('link').value === location.origin + '/connect') {
-        fetch('${fixture}', {method:'POST', body:'qr-ok'});
+        location.assign(document.getElementById('link').value + '#${fixture}');
       }
     `);
   } else if (path === '/account.js' || path === '/admin.js') {
@@ -57,7 +57,7 @@ const proxy = createServer(async (req, res) => {
           throw Error(step);
         };
         const admin = location.pathname === '/admin';
-        if (location.pathname === '/settings') {
+        if (location.pathname === '/settings' || (${restarting} && location.pathname === '/')) {
           await wait(() => !el('dashboard').hidden, 'automatic Firefox sign-in');
           if (el('admin').hidden) throw Error('missing account management link');
           if (${uploading && !restarting} && !(await fetch('/api/admin/overview')).ok) throw Error('administrator sign-in after signup');
@@ -77,6 +77,7 @@ const proxy = createServer(async (req, res) => {
         }
         if (!admin) {
           await wait(() => !el('auth').hidden, 'login page');
+          if (el('sync').pathname !== '/connect' || document.querySelector('#signup')) throw Error('account home navigation');
           if (!el('admin').hidden) throw Error('signed-out account management link');
           el('email').value = 'fixture@example.invalid';
           el('password').value = '${pass}';
@@ -138,14 +139,18 @@ const proxy = createServer(async (req, res) => {
     res.setHeader('Content-Type', 'text/javascript');
     res.setHeader('Cache-Control', 'no-store');
     res.end(script + `
-      if (location.hash === '#${fixture}' && location.pathname !== '/') {
+      if (location.pathname === '/connect' && location.hash === '#${fixture}') {
+        const guide = document.getElementById('guide');
+        const ok = !guide.hidden && !document.querySelector('form') && document.getElementById('signup').hidden;
+        fetch('${fixture}', {method:'POST', body:ok ? 'qr-ok' : 'UI failed: unexpected Sync login on setup link'});
+      } else if (location.hash === '#${fixture}') {
         const input = id => document.getElementById(id);
         input('language').value = 'ko';
         input('language').dispatchEvent(new Event('change'));
         input('email').value='fixture@example.invalid';
         input('password').value=input('confirm').value='${pass}';
         if (location.pathname === '/signup') input('invite').value='${setupCode}';
-        if (location.pathname === '/connect') input('device-name').value='Second PC';
+        if (location.pathname === '/' && !${uploading}) input('device-name').value='Second PC';
         const timer = setInterval(() => {
           if (document.body.dataset.connected === 'true') {
             clearInterval(timer);
@@ -158,6 +163,16 @@ const proxy = createServer(async (req, res) => {
           body: String(e.detail.message.command || e.detail.message.error)}));
         setTimeout(() => {
           const form = document.querySelector('form');
+          if (${uploading && !restarting} && location.pathname === '/') {
+            const signup = input('signup');
+            if (signup.hidden || signup.pathname !== '/signup' || new URL(signup.href).searchParams.has('client_id')) {
+              fetch('${fixture}', {method:'POST', body:'UI failed: signup link'});
+              return;
+            }
+            signup.hash = '${fixture}';
+            signup.click();
+            return;
+          }
           if (document.querySelector('a[href="/admin"]:not([hidden])')) {
             fetch('${fixture}', {method:'POST', body:'UI failed: public administration link'});
             return;
@@ -181,7 +196,7 @@ const proxy = createServer(async (req, res) => {
     res.end();
   } else {
     // Require the browser's native session even if a valid web cookie survived.
-    if ((restarting || !uploading) && path === '/settings') await db.use(em => em.run(sql`delete from account_sessions`));
+    if ((restarting || !uploading) && (path === '/settings' || req.url === '/')) await db.use(em => em.run(sql`delete from account_sessions`));
     res.on('finish', () => {
       if (path === '/.well-known/fxa-client-configuration' && res.statusCode === 200) discovered = true;
       if (restarting && path.endsWith('/info/collections') && res.statusCode === 200) syncReady = true;
@@ -211,10 +226,12 @@ const prefs = {
   'network.proxy.type': 1, 'network.proxy.http': '127.0.0.1', 'network.proxy.http_port': 1,
   'network.proxy.ssl': '127.0.0.1', 'network.proxy.ssl_port': 1, 'network.proxy.no_proxies_on': '127.0.0.1'
 };
-async function runProfile(path: string) {
-  restarting = path === '/' || path === '/signin';
+async function runProfile(step: 'signup' | 'home' | 'recover' | 'sync' | 'account') {
+  const sync = '?service=sync&context=oauth_webchannel_v1&client_id=5882386c6d801776&entrypoint=preferences';
+  const path = step === 'home' || step === 'account' ? '/' : (step === 'recover' ? '/signin' : '/') + sync;
+  restarting = step === 'home' || step === 'recover';
   const profile = uploading ? firstProfile : mkdtempSync(join(directory, 'profile-'));
-  const initial = path === '/signup';
+  const initial = step === 'signup';
   const previousResumes = resumed;
   const ready = () => restarting ? qrSeen && syncReady && resumed > previousResumes : success;
   success = bookmarkSeen = qrSeen = syncReady = false;
@@ -225,14 +242,14 @@ async function runProfile(path: string) {
   const firefox = process.env.FIREFOX_BIN || (process.platform === 'win32'
     ? 'C:\\Program Files\\Mozilla Firefox\\firefox.exe' : 'firefox');
   // Fresh profiles discover the service from Sync settings. On restart use only persisted endpoints.
-  const setup = initial || path === '/connect' ? ['-url', 'about:preferences#sync'] : [];
+  const setup = initial || step === 'sync' ? ['-url', 'about:preferences#sync'] : [];
   const child = spawn(firefox, ['-headless', '-no-remote', '-profile', profile, ...setup, '-url', root + path + '#' + fixture],
     { windowsHide: true, stdio: 'ignore' });
   try {
     await once(child, 'spawn');
     for (let i = 0; i < 160 && !ready() && child.exitCode === null; i++) await sleep(250);
-    if (!ready()) throw new Error('Firefox test did not finish at ' + path);
-    if (initial || path === '/connect' || path === '/signin') await sleep(4200);
+    if (!ready()) throw new Error('Firefox test did not finish at ' + step);
+    if (initial || step === 'sync' || step === 'recover') await sleep(4200);
   } finally {
     if (child.pid && child.exitCode === null) {
       const done = once(child, 'exit');
@@ -240,7 +257,7 @@ async function runProfile(path: string) {
       await done;
     }
   }
-  if (initial || path === '/connect') {
+  if (initial || step === 'sync') {
     const places = new DatabaseSync(join(profile, 'places.sqlite'), { readOnly: true });
     try {
       const saved = places.prepare('SELECT 1 FROM moz_bookmarks b JOIN moz_places p ON p.id=b.fk WHERE p.url=?').get(bookmark);
@@ -249,7 +266,7 @@ async function runProfile(path: string) {
   }
 }
 try {
-  await runProfile('/signup');
+  await runProfile('signup');
   if (!discovered) throw new Error('Missing Firefox account server discovery');
   const [first] = await db.use(em => em.find(Sessions));
   const saved = await db.use(em => em.findBy(Records, { bucket: 'bookmarks' }));
@@ -259,8 +276,8 @@ try {
   await db.close();
   db = await openDB(databaseURL);
   app = createApp(db, root);
-  // An already connected browser must land on /settings without submitting a login form.
-  await runProfile('/');
+  // The bare root must restore My account without submitting a login form.
+  await runProfile('home');
   const restored = await db.use(em => em.find(Sessions));
   if (!first?.device || restored.length !== 1 || restored[0].sid !== first.sid || restored[0].device !== first.device) {
     throw new Error('Expected the original Firefox session and device after restart');
@@ -271,18 +288,18 @@ try {
     const source = join(firstProfile, file);
     if (existsSync(source)) renameSync(source, join(directory, file));
   }
-  await runProfile('/signin');
-  await runProfile('/');
+  await runProfile('recover');
+  await runProfile('home');
   console.log('Firefox recovered a missing Sync key and synced again after restart.');
   uploading = false;
-  await runProfile('/connect');
+  await runProfile('sync');
   if (resumed < 6) throw new Error('Expected automatic account login and Firefox session recovery');
   const devices = await db.use(em => em.find(Sessions));
   if (devices.length !== 2 || !devices.every(d => d.device) || !devices.some(d => d.label === 'Second PC')) {
     throw new Error('Expected two registered devices including the named second PC');
   }
   console.log('Firefox transferred the test bookmark between two fresh profiles.');
-  await runProfile('/settings/clients');
+  await runProfile('account');
   const remaining = await db.use(em => em.find(Sessions));
   if (remaining.length !== 1 || remaining[0].device !== devices.find(d => d.label !== 'Second PC')?.device) {
     throw new Error('Expected only the first device to remain');
@@ -298,7 +315,7 @@ try {
   await db.close();
   db = await openDB(databaseURL);
   app = createApp(db, root);
-  await runProfile('/connect');
+  await runProfile('sync');
   const recovered = await db.use(em => em.find(Sessions));
   if (recovered.length !== 1 || recovered[0].uid !== first.uid || !recovered[0].device ||
       devices.some(d => d.device === recovered[0].device)) throw new Error('Expected a new device on the original account');

@@ -101,7 +101,10 @@ run(async () => {
   const response = await fetch('/api/account/overview', { redirect: 'error' });
   if (response.status === 401) {
     if (await resumeAccount()) return refresh();
-    return showLogin();
+    showLogin();
+    const setup = await fetch('/api/setup', { redirect: 'error' });
+    if (setup.ok) el('setup').hidden = !(await setup.json()).needsSetup;
+    return;
   }
   if (!response.ok) throw new UIError('accountFailed');
   render(await response.json());

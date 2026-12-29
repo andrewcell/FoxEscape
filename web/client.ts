@@ -1,6 +1,6 @@
-import { ANDROID, mobileFlow } from '../mobile.ts';
+import { ANDROID, mobileClient, mobileFlow } from '../mobile.ts';
 import { errorLabel, initLanguage, setText, UIError } from './i18n.ts';
-import { channel, notifyMobile, firefoxStatus, resumeAccount } from './firefox.ts';
+import { channel, desktopClient, notifyMobile, firefoxStatus, resumeAccount } from './firefox.ts';
 import { derive, sessionHeader, syncScope } from './keys.ts';
 
 type Flow = { client_id: string; state: string; code_challenge: string; code_challenge_method: string;
@@ -25,13 +25,16 @@ const form = document.querySelector('form')!;
 const field = (id: string) => document.getElementById(id) as HTMLInputElement;
 const status = document.querySelector('output')!;
 const submit = form.querySelector('button')!;
-const native = mobileFlow(new URL(location.href));
-const signup = location.pathname === '/signup' || (!!native && location.pathname === '/oauth/signup');
+const url = new URL(location.href);
+const native = mobileFlow(url);
+const signup = location.pathname === '/signup' || location.pathname === '/oauth/signup';
+const guide = location.pathname === '/connect';
 const title = document.querySelector('h1')!;
 const info = document.querySelector('p')!;
 const link = document.getElementById('signup') as HTMLAnchorElement;
 const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 document.querySelector('small')!.textContent = location.host;
+const syncQuery = '?service=sync&context=oauth_webchannel_v1';
 if (signup) {
   setText(title, 'createAccount');
   setText(info, 'signupLoading');
@@ -39,19 +42,17 @@ if (signup) {
   field('password').autocomplete = 'new-password';
   field('confirm').required = true;
   field('confirm').parentElement!.hidden = false;
-  link.href = native ? '/oauth' + location.search : '/';
   setText(link, 'existingAccount');
   setText(submit, 'signupSync');
-} else if (location.pathname === '/connect') {
+} else if (guide) {
+  form.remove();
   setText(title, mobile ? 'mobile' : 'connect');
   setText(info, mobile ? 'mobileWeb' : 'connectInfo');
   field('guide').hidden = false;
   field('origin').textContent = location.origin;
-  field('add').hidden = link.hidden = true;
+  field('add').hidden = true;
   (document.getElementById('desktop') as HTMLDetailsElement).open = !mobile;
   (document.getElementById('mobile') as HTMLDetailsElement).open = mobile;
-  (document.getElementById('label') as HTMLDetailsElement).open = true;
-  setText(submit, 'connect');
   function copy(id: string, text: string) {
     field(id).onclick = async () => {
       try {
@@ -89,39 +90,46 @@ async function registration() {
 }
 async function prepareLogin() {
   const browser = await firefoxStatus();
-  if (browser?.locked && browser.hasSyncKey !== true) {
+  if (!browser) return location.replace('/settings');
+  if (browser.locked && browser.hasSyncKey !== true) {
     setText(title, 'unlock');
     setText(info, 'unlockInfo');
-    link.hidden = field('guide').hidden = true;
     return;
   }
-  if (browser?.hasSyncKey === false) {
+  if (browser.hasSyncKey === false) {
+    if (signup) return location.replace('/' + syncQuery);
     setText(title, 'recover');
     setText(info, 'recoverInfo');
     setText(submit, 'reauth');
-    link.hidden = field('guide').hidden = true;
     form.hidden = false;
     return;
   }
   // Older Firefox builds do not report local key availability. Keep the OAuth sign-in route usable.
-  const auth = location.pathname === '/oauth' && browser?.hasSyncKey === undefined ? undefined : browser?.authorization;
+  const auth = location.pathname === '/oauth' && browser.hasSyncKey === undefined ? undefined : browser.authorization;
   if (auth && (await fetch('/v1/session/status', { headers: { authorization: auth }, redirect: 'error' })).ok) {
     location.replace('/settings');
     return;
   }
-  form.hidden = false;
+  showForm();
+}
+
+function showForm() {
+  // Desktop gets a fresh flow from Firefox. Only native clients need to
+  // preserve their original PKCE parameters when switching forms.
+  link.href = native ? (signup ? '/oauth' : '/oauth/signup') + location.search
+    : (signup ? '/' : '/signup') + syncQuery;
+  link.hidden = form.hidden = false;
+  if (!native || signup) registration().catch(() => {
+    if (signup) setText(info, 'setupFailed');
+  });
 }
 
 if (native) {
-  if (!signup) {
-    link.href = '/oauth/signup' + location.search;
-    setText(info, 'nativeInfo');
-  }
-  form.hidden = true;
+  if (!signup) setText(info, 'nativeInfo');
   setText(status, 'checking');
   channel('fxa_status', {}, true).then(() => {
     setText(status, () => '');
-    form.hidden = false;
+    showForm();
   }).catch(() => {
     // Android can register its custom-origin WebChannel after this document
     // was created. Reopen it once before showing any password inputs.
@@ -133,23 +141,14 @@ if (native) {
     setText(status, 'nativeUnavailable');
     link.hidden = true;
   });
-} else if (location.pathname === '/connect' && (mobile || location.hash === '#guide')) {
-  form.hidden = true;
-} else if (mobile && !signup) {
-  setText(title, 'mobileAccount');
-  setText(info, 'mobileAccountInfo');
-  link.href = '/connect';
-  setText(link, 'mobileGuide');
-} else if (!signup) {
-  prepareLogin().catch(() => { form.hidden = false; });
-} else form.hidden = false;
-if (signup || (!mobile && !native && !link.hidden)) registration().catch(() => {
-  if (signup) setText(info, 'setupFailed');
-});
+} else if (!guide) {
+  if (mobile || mobileClient(url.searchParams.get('client_id'))) location.replace('/settings');
+  else prepareLogin().catch(() => setText(status, 'failed'));
+}
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
-  if (submit.disabled) return;
+  if (form.hidden || submit.disabled) return;
   submit.disabled = true;
   let auth: string | undefined;
   let linked = false;
@@ -161,7 +160,7 @@ form.addEventListener('submit', async event => {
     // Desktop always obtains a fresh flow directly from Firefox. On mobile
     // only the native app receives the code, and it must prove the PKCE verifier.
     const flow = native ?? await channel<Flow>('oauth_flow_begin', { scopes: [syncScope, 'profile'] });
-    if (!flow?.keys_jwk || (!native && flow.client_id !== '5882386c6d801776')) throw new UIError('unsupported');
+    if (!flow?.keys_jwk || (!native && flow.client_id !== desktopClient)) throw new UIError('unsupported');
     const keys = await derive(password, email, location.origin);
     const account = await post<Account>(signup ? '/api/signup' : '/api/login',
       { email, authPW: keys.authPW, [firstSignup ? 'setupCode' : 'invite']: field('invite').value.trim(),

@@ -134,6 +134,24 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Write(data)
 }
 
+// Firefox opens the root URL for Sync as well as ordinary visits. These
+// parameters select a page only. The client still needs a live WebChannel.
+func (c *request) syncEntry() bool {
+	q := c.r.URL.Query()
+	for _, key := range []string{"service", "context", "client_id", "scope"} {
+		if len(q[key]) > 1 {
+			return false
+		}
+	}
+	client, context := q.Get("client_id"), q.Get("context")
+	if strings.HasPrefix(c.path, "/oauth") {
+		return context == "oauth_webchannel_v1" && (mobile(client) && mobileScope(q.Get("scope")) ||
+			client == desktop && q.Get("scope") == syncScope+" profile")
+	}
+	return q.Get("service") == "sync" && (context == "oauth_webchannel_v1" || context == "fx_desktop_v3") &&
+		(!q.Has("client_id") || client == desktop)
+}
+
 func (c *request) static(w http.ResponseWriter) bool {
 	file, kind := "", "text/html; charset=utf-8"
 	switch c.path {
@@ -143,7 +161,12 @@ func (c *request) static(w http.ResponseWriter) bool {
 		file = "web/connect.html"
 	case "/admin", "/admin/":
 		file = "web/admin.html"
-	case "/", "/oauth", "/oauth/force_auth", "/oauth/signin", "/oauth/signup", "/signin", "/signup", "/connect":
+	case "/", "/oauth", "/oauth/force_auth", "/oauth/signin", "/oauth/signup", "/signin", "/signup":
+		file = "web/account.html"
+		if c.syncEntry() {
+			file = "web/index.html"
+		}
+	case "/connect":
 		file = "web/index.html"
 	case "/panel.css":
 		file = "web/panel.css"
