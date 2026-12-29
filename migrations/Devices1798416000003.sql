@@ -1,0 +1,5 @@
+ALTER TABLE sessions ADD COLUMN label VARCHAR(80);
+CREATE TABLE IF NOT EXISTS account_sessions (
+      hash VARCHAR(64) PRIMARY KEY, uid VARCHAR(32) NOT NULL, expires BIGINT NOT NULL,
+      FOREIGN KEY (uid) REFERENCES users(uid) ON DELETE CASCADE
+    );

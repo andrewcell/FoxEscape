@@ -1,0 +1,174 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+	"unicode/utf16"
+)
+
+func (c *request) cookieName(role string) string {
+	if strings.HasPrefix(c.root, "https:") {
+		return "__Host-foxescape-" + role
+	}
+	return "foxescape-" + role + "-local"
+}
+
+func (c *request) cookie(role, value string) {
+	age := 3600
+	if value == "" {
+		age = 0
+	}
+	secure := ""
+	if strings.HasPrefix(c.root, "https:") {
+		secure = "; Secure"
+	}
+	c.h.Set("Set-Cookie", fmt.Sprintf("%s=%s; HttpOnly; SameSite=Strict; Path=/; Max-Age=%d%s", c.cookieName(role), value, age, secure))
+}
+
+func (c *request) manage(role string) any {
+	if c.r.Method != "GET" {
+		c.origin()
+	}
+	cookie, e := c.r.Cookie(c.cookieName(role))
+	require(e == nil && hex64.MatchString(cookie.Value), 401, 110, "Web session required")
+	hash := digest(cookie.Value)
+	table := role + "_sessions"
+	var s struct{ UID string }
+	require(one(c.db.Table(table).Where("hash=? AND expires>?", hash, now()), &s), 401, 110, "Web session expired")
+	if role == "admin" {
+		check(isAdmin(c.db, s.UID), 401, 110)
+	}
+	if c.route == "POST /api/"+role+"/logout" {
+		done(c.db.Exec("DELETE FROM "+table+" WHERE hash=?", hash))
+		c.cookie(role, "")
+		return M{}
+	}
+	b := c.body
+	switch c.route {
+	case "GET /api/account/overview":
+		var user account
+		done(c.db.Table("users").Where("uid=?", s.UID).Take(&user))
+		var records, bytes int64
+		var owner syncOwner
+		if one(c.db.Table("sync_owners").Where("uid=?", s.UID), &owner) {
+			for _, row := range usage(c.db, owner.Owner) {
+				records += row.Total
+				bytes += row.Bytes
+			}
+		}
+		return M{"email": user.Email, "created": user.Generation, "admin": isAdmin(c.db, s.UID), "records": records, "bytes": bytes, "devices": devices(c.db, s.UID, "", "")}
+	case "POST /api/account/devices/rename", "POST /api/account/devices/disconnect":
+		return c.changeDevice(s.UID, strings.HasSuffix(c.path, "/rename"))
+	case "GET /api/admin/overview":
+		var users []struct {
+			UID, Email           string
+			Generation, Sessions int64
+		}
+		done(c.db.Raw(`SELECT uid,email,generation,(SELECT COUNT(*) FROM sessions s WHERE s.uid=u.uid AND expires>?) AS sessions FROM users u ORDER BY generation,uid`, now()).Scan(&users))
+		accounts := make([]M, 0, len(users))
+		for _, u := range users {
+			accounts = append(accounts, M{"email": u.Email, "uid": u.UID, "created": u.Generation, "admin": u.UID == s.UID, "sessions": u.Sessions})
+		}
+		var pending []struct {
+			Email   string
+			Expires int64
+		}
+		done(c.db.Table("invites").Select("email,expires").Where("expires>?", now()).Order("expires DESC").Find(&pending))
+		invitations := make([]M, 0, len(pending))
+		for _, p := range pending {
+			invitations = append(invitations, M{"email": p.Email, "expires": p.Expires})
+		}
+		return M{"accounts": accounts, "invitations": invitations}
+	case "POST /api/admin/devices", "POST /api/admin/devices/rename", "POST /api/admin/devices/disconnect", "POST /api/admin/revoke":
+		uid := b.str("uid")
+		check(hex32.MatchString(uid))
+		if c.path == "/api/admin/revoke" {
+			done(c.db.Exec("DELETE FROM sessions WHERE uid=?", uid))
+			return M{}
+		}
+		if c.path == "/api/admin/devices" {
+			return devices(c.db, uid, "", "")
+		}
+		return c.changeDevice(uid, strings.HasSuffix(c.path, "/rename"))
+	case "POST /api/admin/invite":
+		email := normalize(b.str("email"))
+		return M{"email": email, "code": invite(c.db, email)}
+	case "POST /api/admin/cancel":
+		done(c.db.Exec("DELETE FROM invites WHERE email=?", normalize(b.str("email"))))
+		return M{}
+	}
+	return unsupported()
+}
+
+func touch(db DB, s session) {
+	t := now()
+	if s.Device == "" || s.Seen > t-60000 {
+		return
+	}
+	done(db.Exec("UPDATE sessions SET seen=? WHERE sid=? AND COALESCE(seen,0)=?", t, s.SID, s.Seen))
+}
+
+func (s session) info(current bool, path string) M {
+	name := s.Label
+	if name == "" {
+		name = s.Name
+	}
+	if path == "/v1/account/attached_clients" {
+		return M{"deviceId": s.Device, "deviceType": s.Type, "isCurrentSession": current, "name": name, "lastAccessTime": s.Seen, "userAgent": ""}
+	}
+	row := M{"id": s.Device, "name": name, "type": s.Type, "lastAccessTime": s.Seen}
+	if path == "" {
+		row["expires"] = s.Expires
+	} else {
+		row["isCurrentDevice"] = current
+		row["location"] = M{}
+		row["availableCommands"] = M{}
+		row["pushEndpointExpired"] = false
+	}
+	return row
+}
+
+func devices(db DB, uid, current, path string) []M {
+	var rows []session
+	done(db.Table("sessions").Select("device,name,label,type,seen,expires").Where("uid=? AND device IS NOT NULL AND expires>?", uid, now()).Order("seen DESC,device ASC").Find(&rows))
+	out := make([]M, 0, len(rows))
+	for _, s := range rows {
+		out = append(out, s.info(s.Device == current, path))
+	}
+	return out
+}
+
+func (c *request) register(s session) M {
+	b := c.body
+	require(b["id"] == nil || b["id"] == "" || b["id"] == s.Device, 400, 123, "Unknown device")
+	name, kind := s.Name, s.Type
+	if _, ok := b["name"]; ok {
+		name = b.str("name")
+	}
+	if _, ok := b["type"]; ok {
+		kind = b.str("type")
+	}
+	check(strings.TrimSpace(name) != "" && len(utf16.Encode([]rune(name))) <= 256 && kind != "" && len(utf16.Encode([]rune(kind))) <= 32)
+	transaction(c.db, func(tx DB) {
+		done(tx.Exec("UPDATE sessions SET device=COALESCE(device,?),name=?,type=?,seen=? WHERE sid=?", random(16), name, kind, now(), s.SID))
+		check(one(tx.Table("sessions").Where("sid=?", s.SID), &s), 401, 110)
+	})
+	return s.info(true, c.path)
+}
+
+func (c *request) changeDevice(uid string, rename bool) M {
+	id := c.body.str("id")
+	check(hex32.MatchString(id))
+	const where = "uid=? AND device=? AND expires>?"
+	t := now()
+	if rename {
+		name := label(c.body.str("name"))
+		transaction(c.db, func(tx DB) {
+			done(tx.Exec("UPDATE sessions SET label=? WHERE "+where, name, uid, id, t))
+			require(exists(tx.Table("sessions").Where(where, uid, id, t)), 404, 123, "Unknown device")
+		})
+	} else {
+		require(done(c.db.Exec("DELETE FROM sessions WHERE "+where, uid, id, t)) == 1, 404, 123, "Unknown device")
+	}
+	return M{}
+}

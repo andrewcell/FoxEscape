@@ -1,0 +1,3 @@
+deploy/ad/autoconfig.js text eol=lf
+deploy/ad/firefox.cfg text eol=lf
+deploy/systemd/* text eol=lf

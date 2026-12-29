@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "module": "NodeNext", "target": "ES2023", "lib": ["ES2026", "DOM"],
+    "types": ["node"], "strict": true, "noEmit": true,
+    "allowImportingTsExtensions": true, "erasableSyntaxOnly": true,
+    "skipLibCheck": true
+  },
+  "include": ["*.ts", "web/*.ts", "test/*.ts"]
+}

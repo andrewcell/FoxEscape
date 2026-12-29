@@ -1,0 +1,58 @@
+services:
+  foxescape:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    init: true
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "3030"
+      PUBLIC_URL: "${PUBLIC_URL:?}"
+      DATABASE_URL: "${DATABASE_URL:-sqlite:/app/data/foxescape.sqlite}"
+      SYNC_STORAGE: "${SYNC_STORAGE:-db}"
+      SYNC_STORAGE_PATH: "${SYNC_STORAGE_PATH:-/app/data/objects}"
+      S3_ENDPOINT: "${S3_ENDPOINT:-}"
+      S3_REGION: "${S3_REGION:-us-east-1}"
+      S3_BUCKET: "${S3_BUCKET:-}"
+      S3_ACCESS_KEY_ID: "${S3_ACCESS_KEY_ID:-}"
+      S3_SECRET_ACCESS_KEY: "${S3_SECRET_ACCESS_KEY:-}"
+    expose:
+      - "3030"
+    volumes:
+      - foxescape-data:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "foxescape", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["https"]
+    restart: unless-stopped
+    command: ["caddy", "reverse-proxy", "--from", "${PUBLIC_URL:?}", "--to", "http://foxescape:3030"]
+    depends_on:
+      foxescape:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  caddy-data:
+  caddy-config:
+  foxescape-data:
+    name: "${FOXESCAPE_VOLUME:-${COMPOSE_PROJECT_NAME}_foxescape-data}"
+    external: ${FOXESCAPE_VOLUME_EXTERNAL:-false}

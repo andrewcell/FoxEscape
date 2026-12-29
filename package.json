@@ -1,0 +1,38 @@
+{
+  "name": "foxescape",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24.14"
+  },
+  "scripts": {
+    "build:web": "esbuild web/client.ts web/admin.ts web/account.ts web/connect.ts web/theme.ts --bundle --minify --outdir=dist",
+    "build": "npm run build:web && go build -trimpath -ldflags=\"-s -w\" -o ./dist/ .",
+    "bench:memory": "node scripts/memory.mjs",
+    "check": "tsc --noEmit && go vet -trimpath ./...",
+    "start": "node --env-file-if-exists=.env scripts/run.mjs",
+    "invite": "node --env-file-if-exists=.env scripts/run.mjs invite",
+    "revoke": "node --env-file-if-exists=.env scripts/run.mjs revoke",
+    "test": "go test -trimpath ./... && node --test --test-concurrency=1 test/*.test.ts",
+    "test:compose": "node test/compose.ts",
+    "test:firefox": "node test/firefox.ts",
+    "test:verifier": "node test/verifier.ts"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/hawk": "^9.0.7",
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "better-sqlite3": "^13.2.0",
+    "drizzle-orm": "^0.45.4",
+    "esbuild": "^0.28.2",
+    "hawk": "^9.0.2",
+    "jose": "^6.3.1",
+    "jsqr": "^1.4.0",
+    "mysql2": "^3.27.0",
+    "pg": "^8.23.1",
+    "qrcode-generator": "^2.0.4",
+    "typescript": "^7.1.2"
+  }
+}

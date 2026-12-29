@@ -1,0 +1,3 @@
+CREATE TABLE setup_codes (
+    id INTEGER PRIMARY KEY, hash VARCHAR(64) NOT NULL, expires BIGINT NOT NULL
+);

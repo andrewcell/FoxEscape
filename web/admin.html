@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<title data-i18n="adminTitle"></title>
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/panel.css">
+<script src="/admin.js" defer></script>
+</head>
+<body>
+<header><nav>
+<div class="brand"><img src="/logo.svg" alt="">FoxEscape</div>
+<span id="host"></span>
+<div class="preferences">
+<label class="theme-control">
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+<path d="M12 2a10 10 0 1 0 0 20c2.4 0 3-2.4 1.5-4a2 2 0 0 1 1.6-3.3H18c2.6 0 4-1.8 4-4.4C22 5.9 17.4 2 12 2Z"/>
+<circle cx="6.7" cy="12" r=".9"/><circle cx="10" cy="7.4" r=".9"/><circle cx="16" cy="8" r=".9"/>
+</svg>
+<select id="theme" data-aria="theme" aria-label="Theme">
+<option value="classic" data-i18n="classic">Skeuomorphic</option>
+<option value="flat">Flat</option><option value="glass">Liquid Glass</option>
+</select>
+</label>
+<select id="language" data-aria="language" aria-label="Language">
+<option value="ko" lang="ko">한국어</option><option value="en" lang="en">English</option>
+</select>
+</div>
+<a href="/settings" data-i18n="myAccount"></a>
+<button hidden class="secondary" id="logout" data-i18n="logout"></button>
+</nav></header>
+<main>
+<noscript>JavaScript를 켜세요. Enable JavaScript to continue.</noscript>
+<output id="notice" role="status" data-i18n="adminLoading"></output>
+<section id="auth" hidden>
+<h1 id="title"></h1><p id="description"></p>
+<form id="login" method="post">
+<label><span data-i18n="email"></span><input id="email" type="email" maxlength="254" required autocomplete="username"></label>
+<label><span data-i18n="password"></span><input id="password" type="password" required minlength="12" maxlength="256" autocomplete="current-password" data-placeholder="passwordHint"></label>
+<label hidden><span data-i18n="confirmPassword"></span><input id="confirm" type="password" maxlength="256" autocomplete="new-password"></label>
+<label hidden><span data-i18n="setupCode"></span><input id="setup-code" type="password" autocomplete="off" maxlength="40"></label>
+<button id="submit"></button>
+</form>
+<output id="error" class="error" role="alert"></output>
+</section>
+<div id="dashboard" hidden>
+<div class="line"><h1 data-i18n="admin"></h1><button class="secondary" id="refresh" data-i18n="refresh"></button></div>
+<p id="identity"></p>
+<section id="stats" data-aria="stats">
+<div><span data-i18n="accounts"></span><strong id="users"></strong></div>
+<div><span data-i18n="sessions"></span><strong id="sessions"></strong></div>
+<div><span data-i18n="pending"></span><strong id="pending"></strong></div>
+</section>
+<section>
+<h2 data-i18n="invite"></h2>
+<p data-i18n="inviteInfo"></p>
+<form id="issue" method="post">
+<label><span data-i18n="inviteEmail"></span><input type="email" id="address" required maxlength="254" placeholder="user@example.com" autocomplete="off"></label>
+<button data-i18n="issue"></button>
+</form>
+<div id="issued" hidden>
+<b id="recipient"></b>
+<div class="line"><code id="code"></code><div class="actions"><button class="secondary" id="copy" data-i18n="copy"></button><button class="secondary" id="hide" data-i18n="close"></button></div></div>
+<p data-i18n="issueInfo"></p>
+</div>
+</section>
+<section><h2 data-i18n="pending"></h2><div id="invitations"></div></section>
+<section><h2 data-i18n="manageAccounts"></h2><div id="accounts"></div></section>
+<section id="device-panel" hidden>
+<div class="line"><h2 data-i18n="devices"></h2><button class="secondary" id="close-devices" data-i18n="close"></button></div>
+<p id="device-owner"></p><div id="devices"></div>
+</section>
+</div>
+</main>
+</body>
+</html>
