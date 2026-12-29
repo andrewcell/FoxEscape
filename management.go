@@ -25,21 +25,38 @@ func (c *request) cookie(role, value string) {
 	c.h.Set("Set-Cookie", fmt.Sprintf("%s=%s; HttpOnly; SameSite=Strict; Path=/; Max-Age=%d%s", c.cookieName(role), value, age, secure))
 }
 
+func (c *request) webHash(role string) string {
+	cookie, e := c.r.Cookie(c.cookieName(role))
+	require(e == nil && hex64.MatchString(cookie.Value), 401, 110, "Web session required")
+	return digest(cookie.Value)
+}
+
+func (c *request) linkedAccount(db DB, uid string) (string, int64) {
+	hash := c.webHash("account")
+	var web struct{ Expires int64 }
+	active := db.Table("account_sessions").Where("hash=? AND uid=? AND expires>?", hash, uid, now())
+	require(one(active, &web), 401, 110, "Web session expired")
+	return hash, web.Expires
+}
+
 func (c *request) manage(role string) any {
 	if c.r.Method != "GET" {
 		c.origin()
 	}
-	cookie, e := c.r.Cookie(c.cookieName(role))
-	require(e == nil && hex64.MatchString(cookie.Value), 401, 110, "Web session required")
-	hash := digest(cookie.Value)
+	hash := c.webHash(role)
 	table := role + "_sessions"
 	var s struct {
-		UID     string
-		SID     string `gorm:"column:sid"`
-		Expires int64
+		UID         string
+		SID         string `gorm:"column:sid"`
+		Expires     int64
+		AccountHash string
 	}
 	require(one(c.db.Table(table).Where("hash=? AND expires>?", hash, now()), &s), 401, 110, "Web session expired")
 	if role == "admin" {
+		if s.AccountHash != "" {
+			accountHash, _ := c.linkedAccount(c.db, s.UID)
+			check(accountHash == s.AccountHash, 401, 110)
+		}
 		check(isAdmin(c.db, s.UID), 401, 110)
 	}
 	if c.route == "POST /api/"+role+"/logout" {

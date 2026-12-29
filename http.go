@@ -215,7 +215,7 @@ func (c *request) accountRequest() any {
 		secret := random(32)
 		insert(c.db, "account_sessions", M{"hash": digest(secret), "uid": s.UID, "sid": s.SID, "expires": min(s.Expires, now()+3600000)})
 		c.cookie(role, secret)
-		return M{}
+		return M{"admin": isAdmin(c.db, s.UID)}
 	case "POST /api/account/login", "POST /api/admin/setup", "POST /api/admin/login", "POST /api/signup", "POST /api/login":
 		c.origin()
 		return c.login(role)

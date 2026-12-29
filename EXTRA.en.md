@@ -199,10 +199,12 @@ curl -fsS http://127.0.0.1:3030/healthz
 
 ## Administration
 
-Open `/admin` in any browser. Administrator web sessions last one hour and require separate authentication. Upgrades from a version without administrators assign the account with the earliest generation, breaking ties by UID. Check it beforehand with `SELECT email FROM users ORDER BY generation, uid LIMIT 1`.
+Only the administrator sees **Manage accounts** in **My account**. When you enter your password in My account or while connecting Firefox Desktop, the server also verifies it for a separate administrator session. You can then open **Manage accounts** without typing the password again. This session ends when you sign out of My account or the linked web session expires, within one hour. Automatic Firefox sign-in alone still requires a password for administration.
+
+You can also sign in directly at `/admin` in any browser for an independent one-hour session. Upgrades from a version without administrators assign the account with the earliest generation, breaking ties by UID. Check it beforehand with `SELECT email FROM users ORDER BY generation, uid LIMIT 1`.
 
 - Invite a user by email and give them the one-time code privately. The code appears once, lasts 24 hours and becomes invalid when replaced. You can cancel pending invitations. There is no SMTP or email verification step.
-- Review registration dates and active sessions, rename or disconnect devices, or revoke all Sync sessions for an account. The latter preserves stored records and administrator web sessions.
+- Review registration dates and active sessions, rename or disconnect devices, or revoke all Sync sessions for an account. Revocation ends web sessions linked to those devices and preserves stored records and independent administrator sessions.
 ### Command line
 
 The first command issues an invitation. The second revokes Sync and web sessions and cancels unused invitations. Replace the email and run only the command you need.

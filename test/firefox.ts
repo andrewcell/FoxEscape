@@ -43,7 +43,7 @@ const proxy = createServer(async (req, res) => {
     const script = readFileSync(new URL('../dist' + path, import.meta.url), 'utf8');
     res.setHeader('Content-Type', 'text/javascript');
     res.end(script + `
-      if (location.hash === '#${fixture}' || (${restarting} && location.pathname === '/settings')) (async () => {
+      if (location.hash === '#${fixture}' || location.hash === '#${fixture}-logout' || (${restarting} && location.pathname === '/settings')) (async () => {
         const el = id => document.getElementById(id);
         const select = (id, value) => {
           el(id).value = value;
@@ -59,17 +59,31 @@ const proxy = createServer(async (req, res) => {
         const admin = location.pathname === '/admin';
         if (location.pathname === '/settings') {
           await wait(() => !el('dashboard').hidden, 'automatic Firefox sign-in');
+          if (el('admin').hidden) throw Error('missing account management link');
+          if (${uploading && !restarting} && !(await fetch('/api/admin/overview')).ok) throw Error('administrator sign-in after signup');
           if (document.documentElement.lang !== 'ko') throw Error('remembered language');
           if (el('devices').querySelector('.tag')?.textContent !== '이 기기') throw Error('linked device badge');
           document.querySelector('a.primary').click();
           return;
         }
-        await wait(() => !el('auth').hidden, 'login page');
+        if (location.hash === '#${fixture}-logout') {
+          await wait(() => !el('dashboard').hidden, 'account after administrator logout');
+          if ((await fetch('/api/admin/overview')).status !== 401) throw Error('administrator logout');
+          el('logout').click();
+          await wait(() => !el('auth').hidden, 'account logout');
+          if (!el('admin').hidden || el('collections').childElementCount || el('web-expires').textContent) throw Error('stale details');
+          await fetch('${fixture}', {method:'POST', body:'panels-ok'});
+          return;
+        }
+        if (!admin) {
+          await wait(() => !el('auth').hidden, 'login page');
+          if (!el('admin').hidden) throw Error('signed-out account management link');
+          el('email').value = 'fixture@example.invalid';
+          el('password').value = '${pass}';
+          el('login').requestSubmit();
+        }
         await wait(() => getComputedStyle(document.querySelector('nav')).display === 'flex', 'panel stylesheet');
-        el('email').value = 'fixture@example.invalid';
-        el('password').value = '${pass}';
-        el('login').requestSubmit();
-        await wait(() => !el('dashboard').hidden, 'dashboard');
+        await wait(() => !el('dashboard').hidden, admin ? 'administrator dashboard without another password' : 'dashboard');
         if (admin) {
           if (document.documentElement.lang !== 'en') throw Error('dashboard language');
           if (document.documentElement.dataset.theme !== 'flat' || el('theme').value !== 'flat') throw Error('saved theme');
@@ -109,12 +123,14 @@ const proxy = createServer(async (req, res) => {
               !target.querySelector('.meta').textContent.includes('Last active')) throw Error('localized device actions');
           form.requestSubmit();
           await wait(() => el('devices').textContent.includes('Renamed PC'), 'rename');
+          if (el('admin').hidden || el('admin').textContent !== 'Manage accounts') throw Error('account management link');
+          el('admin').hash = '${fixture}';
+          el('admin').click();
+          return;
         }
         el('logout').click();
         await wait(() => !el('auth').hidden, 'logout');
-        if (!admin && (el('collections').childElementCount || el('web-expires').textContent)) throw Error('stale details');
-        if (admin) await fetch('${fixture}', {method:'POST', body:'panels-ok'});
-        else location.assign('/admin#${fixture}');
+        location.assign('/settings/clients#${fixture}-logout');
       })().catch(e => fetch('${fixture}', {method:'POST', body:'UI failed: ' + e.message}));
     `);
   } else if (path === '/client.js') {
@@ -142,6 +158,10 @@ const proxy = createServer(async (req, res) => {
           body: String(e.detail.message.command || e.detail.message.error)}));
         setTimeout(() => {
           const form = document.querySelector('form');
+          if (document.querySelector('a[href="/admin"]:not([hidden])')) {
+            fetch('${fixture}', {method:'POST', body:'UI failed: public administration link'});
+            return;
+          }
           if (form.hidden || (location.pathname === '/signin' && document.querySelector('h1').textContent !== '동기화 키 복구')) {
             fetch('${fixture}', {method:'POST', body:'UI failed: expected visible login form'});
             return;

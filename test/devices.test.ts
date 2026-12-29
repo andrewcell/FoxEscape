@@ -2,7 +2,7 @@ import { once } from 'node:events';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createApp, openDB, CLIENT, credentials, digest, invite, login, prune, random, SYNC } from './support.ts';
-import { Accounts, AccountSessions, Owners, Collections, Records, Sessions, StorageGrants } from './entities.ts';
+import { Accounts, AccountSessions, AdminSessions, Owners, Collections, Records, Sessions, StorageGrants } from './entities.ts';
 
 for (const url of ['sqlite::memory:', process.env.TEST_POSTGRES_URL, process.env.TEST_MYSQL_URL]) {
   if (!url) continue;
@@ -74,7 +74,7 @@ for (const url of ['sqlite::memory:', process.env.TEST_POSTGRES_URL, process.env
     await call(browser + 'firefox', {}, a, 403, 'https://other.invalid');
     await call(browser + 'firefox', { uid: admin.uid }, '', 401);
     const linked = await call(browser + 'firefox', { uid: admin.uid }, a);
-    assert.deepEqual(linked.body, {});
+    assert.deepEqual(linked.body, { admin: false });
     const current = (await call(overview, undefined, linked.cookie)).body;
     assert.equal(current.email, user.email);
     assert.deepEqual(current.devices.filter((d: { isCurrentDevice?: boolean }) => d.isCurrentDevice)
@@ -134,12 +134,40 @@ for (const url of ['sqlite::memory:', process.env.TEST_POSTGRES_URL, process.env
     assert.deepEqual(after.collections, [{ name: bucket, records: 1, bytes: after.bytes, latest: 10 }]);
     const adminWeb = await call(browser + 'login', owner);
     assert.deepEqual((await call(overview, undefined, adminWeb.cookie)).body.collections, []);
+    const adminOverview = '/api/admin/overview';
+    const proof = { ...owner, linkAccount: true };
+    await call(adminOverview, undefined, adminWeb.cookie, 401);
+    await call('/api/admin/login', { ...user, linkAccount: true }, account, 403);
+    await call('/api/admin/login', proof, account, 401);
+    await call('/api/admin/login', { ...proof, authPW: random() }, adminWeb.cookie, 401);
+    const paired = await call('/api/admin/login', proof, adminWeb.cookie);
+    const both = adminWeb.cookie + '; ' + paired.cookie;
+    await call(adminOverview, undefined, both);
+    await call(adminOverview, undefined, paired.cookie, 401);
+    await call(adminOverview, undefined, account + '; ' + paired.cookie, 401);
+    const account_hash = digest(adminWeb.cookie.split('=')[1]);
+    const web = await db.use(em => em.findOneByOrFail(AccountSessions, { hash: account_hash }));
+    assert.equal((await db.use(em => em.findOneByOrFail(AdminSessions, { account_hash }))).expires, web.expires);
+    await db.use(em => em.update(AccountSessions, { hash: account_hash }, { expires: 0 }));
+    await call(adminOverview, undefined, both, 401);
+    await db.use(em => em.update(AccountSessions, { hash: account_hash }, { expires: web.expires }));
+    await call(browser + 'logout', {}, both);
+    await call(adminOverview, undefined, both, 401);
+    assert.equal(await db.use(em => em.countBy(AdminSessions, { account_hash })), 0);
+    const firefox = await call(browser + 'firefox', {}, auth(admin.sessionToken));
+    assert.equal(firefox.body.admin, true);
+    await call(adminOverview, undefined, firefox.cookie, 401);
+    const linkedAdmin = await call('/api/admin/login', proof, firefox.cookie);
+    const signedIn = firefox.cookie + '; ' + linkedAdmin.cookie;
+    await call(adminOverview, undefined, signedIn);
     assert.deepEqual(after.devices.map((d: { name: string }) => d.name), ['노트북']);
     await call('/api/admin/devices/disconnect', { uid, id: next }, panel);
     await call(session, undefined, b, 401);
     assert.equal((await list()).devices.length, 0);
     await call(register + '/destroy', { id: other }, auth(admin.sessionToken));
     await call(session, undefined, auth(admin.sessionToken), 401);
+    await call(adminOverview, undefined, signedIn, 401);
+    await call(adminOverview, undefined, panel);
     await call(browser + 'logout', {}, account);
     await call(overview, undefined, account, 401);
     const fresh = (await call(browser + 'login', user)).cookie;

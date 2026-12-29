@@ -111,7 +111,7 @@ func openDB(uri string) DB {
 // Persist the exact names recorded by earlier TypeORM and Drizzle versions.
 // Only embedded migration files supply identifiers and DDL.
 func migrate(db DB) {
-	serial, textType, fk, engine := "INTEGER", "TEXT", "", ""
+	serial, textType, fk, accountFK, engine := "INTEGER", "TEXT", "", "", ""
 	switch db.Name() {
 	case "postgres":
 		serial = "SERIAL"
@@ -119,6 +119,7 @@ func migrate(db DB) {
 		serial = "INTEGER AUTO_INCREMENT"
 		textType = "LONGTEXT"
 		fk = ", ADD FOREIGN KEY (sid) "
+		accountFK = ", ADD FOREIGN KEY (account_hash) "
 		engine = " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin"
 	}
 	if db.Migrator().HasTable("fxa_migrations") {
@@ -128,8 +129,8 @@ func migrate(db DB) {
 		done(db.Exec("ALTER TABLE fxa_migrations RENAME TO foxescape_migrations"))
 	}
 	done(db.Exec("CREATE TABLE IF NOT EXISTS foxescape_migrations (id " + serial + " PRIMARY KEY, timestamp BIGINT NOT NULL, name VARCHAR(255) NOT NULL)"))
-	replace := strings.NewReplacer("{serial}", serial, "{text}", textType, "{foreign}", fk)
-	for _, name := range []string{"Initial1798416000000", "SyncStorage1798416000001", "Admin1798416000002", "Devices1798416000003", "Browser1798416000004", "Objects1798416000005", "Mobile1798416000006", "Setup1798416000007"} {
+	replace := strings.NewReplacer("{serial}", serial, "{text}", textType, "{foreign}", fk, "{accountForeign}", accountFK)
+	for _, name := range []string{"Initial1798416000000", "SyncStorage1798416000001", "Admin1798416000002", "Devices1798416000003", "Browser1798416000004", "Objects1798416000005", "Mobile1798416000006", "Setup1798416000007", "LinkedAdmin1798416000008"} {
 		if exists(db.Table("foxescape_migrations").Where("name = ?", name)) {
 			continue
 		}

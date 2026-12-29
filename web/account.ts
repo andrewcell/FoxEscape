@@ -1,5 +1,5 @@
 import { language, setText, t, UIError, type Key } from './i18n.ts';
-import { resumeAccount, setSignedOut } from './firefox.ts';
+import { resumeAccount, setSignedOut, signInAdmin } from './firefox.ts';
 import { derive } from './keys.ts';
 import { date, displayDevices, el, input, message, run, webRequest, type Device } from './panel.ts';
 
@@ -84,7 +84,9 @@ el('login').onsubmit = event => {
     await request('account/login', { email, authPW });
     setSignedOut(false);
     input('password').value = '';
-    await refresh();
+    const data = await request<Account>('account/overview');
+    if (data.admin) await signInAdmin({ email, authPW });
+    render(data);
   });
 };
 el('refresh').onclick = () => run(refresh);

@@ -83,7 +83,7 @@ async function registration() {
     submit.disabled = false;
   } else if (needsSetup) {
     setText(link, 'signupSync');
-    setText(document.getElementById('admin')!, 'firstAdmin');
+    field('setup').hidden = false;
     setText(info, 'firstPrompt');
   }
 }
@@ -187,7 +187,8 @@ form.addEventListener('submit', async event => {
     linked = true;
     await channel('oauth_login', grant);
     // Sync is already linked. A temporary web login failure must not repeat enrollment.
-    await resumeAccount(auth).catch(() => false);
+    await resumeAccount(auth, { email, authPW: keys.authPW }).catch(() => false);
+    field('setup').hidden = true;
     form.hidden = link.hidden = true;
     field('guide').hidden = true;
     field('add').hidden = false;

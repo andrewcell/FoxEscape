@@ -147,7 +147,14 @@ func (c *request) login(role string) M {
 		}
 		if role != "" {
 			require(role != "admin" || isAdmin(tx, u.UID), 403, 110, "Administrator required")
-			insert(tx, role+"_sessions", M{"uid": u.UID, "hash": digest(secret), "expires": now() + 3600000})
+			values := M{"uid": u.UID, "hash": digest(secret), "expires": now() + 3600000}
+			// A second password verification can share the account sign-in's lifetime.
+			if c.path == "/api/admin/login" && b["linkAccount"] == true {
+				hash, expires := c.linkedAccount(tx, u.UID)
+				values["account_hash"] = hash
+				values["expires"] = expires
+			}
+			insert(tx, role+"_sessions", values)
 		} else {
 			sid, key := credentials(secret)
 			values := M{"sid": sid, "uid": u.UID, "hawk": key, "expires": now() + 90*day}

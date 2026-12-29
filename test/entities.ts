@@ -24,7 +24,7 @@ export type Table<T> = Name & { readonly row?: T };
 function table<T>(name: string): Table<T> { return sql.identifier(name); }
 
 export const ServerAdmin = table<{ id: number; uid: string | null }>('server_admin');
-export const AdminSessions = table<Nonce & { uid: string }>('admin_sessions');
+export const AdminSessions = table<Nonce & { uid: string; account_hash: string | null }>('admin_sessions');
 export const AccountSessions = table<Nonce & { uid: string; sid: string | null }>('account_sessions');
 export const Invitations = table<Invitation>('invites');
 export const Accounts = table<Account>('users');

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import SQLite from 'better-sqlite3';
 import { readFileSync } from 'node:fs';
 import { scryptSync } from 'node:crypto';
-import { AccountSessions, Records, Sessions } from './entities.ts';
+import { AccountSessions, AdminSessions, Records, Sessions } from './entities.ts';
 import { openDB, login, random, digest } from './support.ts';
 
 test('upgrading an existing SQLite file preserves logins and Sync records', async () => {
@@ -24,6 +24,7 @@ test('upgrading an existing SQLite file preserves logins and Sync records', asyn
       .run(uid, email, Date.now(), salt, verifier.toString('hex'));
     original.prepare('UPDATE server_admin SET uid = ? WHERE id = 1').run(uid);
     original.prepare('INSERT INTO account_sessions (hash, uid, expires) VALUES (?, ?, ?)').run(hash, uid, expires);
+    original.prepare('INSERT INTO admin_sessions (hash, uid, expires) VALUES (?, ?, ?)').run(digest(random()), uid, expires);
     original.prepare('INSERT INTO sessions (sid, device, uid, hawk, expires) VALUES (?, ?, ?, ?, ?)')
       .run(sid, device, uid, random(), expires);
     const owner = 1;
@@ -40,10 +41,13 @@ test('upgrading an existing SQLite file preserves logins and Sync records', asyn
       const web = await db.use(em => em.findOneByOrFail(AccountSessions, { hash }));
       assert.equal(web.uid, uid);
       assert.equal(web.sid, null);
+      const admin = await db.use(em => em.findOneByOrFail(AdminSessions, { uid }));
+      assert.equal(admin.account_hash, null);
+      assert.equal(admin.expires, expires);
       assert.ok(await db.use(em => em.existsBy(Sessions, { uid, sid, device })));
       await db.use(em => em.delete(Sessions, { sid }));
       assert.ok(await db.use(em => em.existsBy(AccountSessions, { hash })));
-      assert.match(await db.cli('revoke', email), /Revoked sessions: 2$/);
+      assert.match(await db.cli('revoke', email), /Revoked sessions: 3$/);
       assert.equal(await db.use(em => em.countBy(Sessions, { uid })), 0);
       assert.equal(await db.use(em => em.countBy(AccountSessions, { uid })), 0);
       const record = await db.use(em => em.findOneByOrFail(Records, { owner, rid: 'item' }));
@@ -52,7 +56,7 @@ test('upgrading an existing SQLite file preserves logins and Sync records', asyn
     const upgraded = new SQLite(database, { readonly: true });
     try {
       const result = upgraded.prepare('SELECT name FROM foxescape_migrations ORDER BY id').all();
-      assert.equal(result.length, 8);
+      assert.equal(result.length, 9);
       assert.deepEqual(result[0], { name: 'Initial1798416000000' });
     } finally { upgraded.close(); }
   } finally {

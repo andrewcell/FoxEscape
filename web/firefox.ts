@@ -79,7 +79,18 @@ export function setSignedOut(value: boolean) {
   } catch { /* Storage may be disabled. */ }
 }
 
-export async function resumeAccount(authorization?: string) {
+type Credentials = { email: string; authPW: string };
+
+// Only a fresh password sign-in can also authenticate the administrator.
+// If it fails, /admin still offers its own sign-in form.
+export async function signInAdmin(credentials: Credentials) {
+  await fetch('/api/admin/login', {
+    method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...credentials, linkAccount: true })
+  }).catch(() => {});
+}
+
+export async function resumeAccount(authorization?: string, credentials?: Credentials) {
   const enrolling = !!authorization;
   if (!authorization) {
     try { if (localStorage.getItem(logoutKey)) return false; } catch { return false; }
@@ -94,6 +105,9 @@ export async function resumeAccount(authorization?: string) {
     await new Promise(resolve => setTimeout(resolve, 750));
     res = await start();
   }
-  if (res.ok) setSignedOut(false);
+  if (res.ok) {
+    setSignedOut(false);
+    if (credentials && (await res.json()).admin) await signInAdmin(credentials);
+  }
   return res.ok;
 }
