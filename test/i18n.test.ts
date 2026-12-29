@@ -8,7 +8,7 @@ import { messages } from '../web/messages.ts';
 test('theme selection accepts only supported themes', () => {
   assert.equal(chooseTheme(null), 'classic');
   assert.equal(chooseTheme('other'), 'classic');
-  for (const theme of ['classic', 'flat', 'glass', 'gingerbread', 'cheetah']) assert.equal(chooseTheme(theme), theme);
+  for (const theme of ['classic', 'flat', 'glass', 'gingerbread', 'cheetah', 'australis']) assert.equal(chooseTheme(theme), theme);
 });
 
 test('use a saved language or the first supported browser language', () => {
@@ -32,7 +32,7 @@ test('all pages have two languages with matching interpolation slots', () => {
     assert.match(html, /id="theme"/);
     assert.match(html, /<option value="flat">Flat<\/option>/);
     assert.match(html, /src="\/theme\.js"[\s\S]*href="\/panel\.css"/);
-    for (const theme of ['classic', 'flat', 'glass', 'gingerbread', 'cheetah']) assert.ok(html.includes('value="' + theme + '"'));
+    for (const theme of ['classic', 'flat', 'glass', 'gingerbread', 'cheetah', 'australis']) assert.ok(html.includes('value="' + theme + '"'));
     for (const [, key] of html.matchAll(/data-(?:i18n|aria|placeholder)="([^"]*)"/g)) {
       assert.ok(Object.hasOwn(messages, key), page + ' missing translation for ' + key);
     }

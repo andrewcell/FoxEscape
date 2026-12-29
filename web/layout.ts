@@ -1,24 +1,26 @@
-// Gingerbread shows My account as tabs, a device dialog and an options menu.
+// Themes with their own My account layout. Gingerbread has tabs, a device dialog
+// and an options menu. Australis has tabs above the toolbar and a menu panel.
 // Move the existing nodes and put them back for other themes. Handlers,
 // translations and typed text survive because nothing is copied or redrawn.
 import { el } from './panel.ts';
 
-function move(nodes: Element[], target: HTMLElement) {
+function move(nodes: Element[], place: (node: Element) => void) {
   const undo = nodes.map(node => {
     const mark = document.createComment('');
     node.replaceWith(mark);
-    target.append(node);
+    place(node);
     return () => mark.replaceWith(node);
   });
   return () => undo.forEach(restore => restore());
 }
 
-export function initGingerbread() {
+export function initLayout() {
   const root = document.documentElement;
-  const active = () => root.dataset.theme === 'gingerbread';
+  const uses = (...themes: string[]) => themes.includes(root.dataset.theme!);
   const options = el('options');
   const dialog = el('device-menu') as HTMLDialogElement;
   let restoreOptions: (() => void) | undefined;
+  let restoreTabs: (() => void) | undefined;
   let restoreDevice: (() => void) | undefined;
 
   const tabs = document.querySelectorAll<HTMLButtonElement>('#tabs button');
@@ -36,10 +38,10 @@ export function initGingerbread() {
   }
   el('devices').addEventListener('click', event => {
     const row = (event.target as Element).closest('.open')?.closest('.row');
-    if (!row || !active()) return;
+    if (!row || !uses('gingerbread')) return;
     closeDevice();
     el('device-title').textContent = row.querySelector('b')!.textContent;
-    restoreDevice = move([...row.querySelectorAll('.meta, .actions')], el('device-body'));
+    restoreDevice = move([...row.querySelectorAll('.meta, .actions')], node => el('device-body').append(node));
     dialog.showModal();
   });
   // Close before the button's own handler runs. A field outside an open modal cannot take focus.
@@ -51,13 +53,19 @@ export function initGingerbread() {
   options.addEventListener('click', () => options.hidePopover());
 
   function apply() {
-    if (active()) {
-      restoreOptions ??= move([el('refresh'), el('add'), el('logout')], options);
-    } else {
-      closeDevice();
-      if (restoreOptions) options.hidePopover();
-      restoreOptions?.();
+    if (!uses('gingerbread')) closeDevice();
+    if (uses('gingerbread', 'australis')) {
+      restoreOptions ??= move([el('refresh'), el('add'), el('logout')], node => options.append(node));
+    } else if (restoreOptions) {
+      options.hidePopover();
+      restoreOptions();
       restoreOptions = undefined;
+    }
+    if (uses('australis')) {
+      restoreTabs ??= move([el('tabs')], node => document.querySelector('.brand')!.after(node));
+    } else {
+      restoreTabs?.();
+      restoreTabs = undefined;
     }
   }
   apply();

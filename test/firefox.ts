@@ -136,6 +136,14 @@ const proxy = createServer(async (req, res) => {
           const form = target.nextElementSibling;
           await wait(() => !form.hidden && document.activeElement === form.querySelector('input'), 'rename form');
           if (el('device-menu').open || !target.querySelector('.actions')) throw Error('restored device row');
+          select('theme', 'australis');
+          await wait(() => el('tabs').closest('nav'), 'tabs in the toolbar');
+          if (!shown(target.querySelector('.actions')) || shown(el('stats'))) throw Error('Australis device tab');
+          el('tabs').querySelector('[data-view="usage"]').click();
+          if (shown(target) || !shown(el('stats'))) throw Error('Australis usage tab');
+          el('menu-button').click();
+          if (!shown(el('logout'))) throw Error('Australis menu panel');
+          el('options').hidePopover();
           form.querySelector('input').value = 'Renamed PC';
           select('theme', 'flat');
           select('language', 'en');
@@ -147,7 +155,7 @@ const proxy = createServer(async (req, res) => {
               !target.querySelector('.meta').textContent.includes('Last active')) throw Error('localized device actions');
           form.requestSubmit();
           await wait(() => el('devices').textContent.includes('Renamed PC'), 'rename');
-          if (el('refresh').parentElement !== home || el('options').childElementCount || !shown(el('stats'))) throw Error('restored layout');
+          if (el('refresh').parentElement !== home || el('tabs').parentElement !== el('dashboard') || el('options').childElementCount || !shown(el('stats'))) throw Error('restored layout');
           if (el('admin').hidden || el('admin').textContent !== 'Manage accounts') throw Error('account management link');
           el('admin').hash = '${fixture}';
           el('admin').click();
