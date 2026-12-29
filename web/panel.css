@@ -157,6 +157,7 @@ h2 + div,#devices,#requests { margin-top:16px }
 }
 .rename { gap:8px; margin:0 0 16px }
 .rename input { margin:0 }
+.rename button { flex-shrink:0 }
 #devices .row b { unicode-bidi:isolate }
 .row > div:first-child { min-width:0 }
 .row .actions { flex-shrink:0 }
