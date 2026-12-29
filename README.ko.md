@@ -2,7 +2,7 @@
 
 # FoxEscape
 
-**한국어** · [English](README.md) · [상세 운영 가이드](EXTRA.md) · [Linux systemd 등록](EXTRA.md#systemd)
+**한국어** · [English](README.md) · [상세 운영 가이드](EXTRA.md)
 
 Firefox에서 북마크, 방문 기록, 열린 탭을 내 서버로 동기화하세요. FoxEscape는 계정 관리와 Sync 저장소를 하나의 Go 서버에서 제공합니다.
 
@@ -10,7 +10,9 @@ Firefox에서 북마크, 방문 기록, 열린 탭을 내 서버로 동기화하
 
 기존 설치를 업데이트한다면 먼저 [백업과 업데이트](EXTRA.md#백업과-업데이트)를 읽으세요.
 
-## Docker Compose 설치
+설치 방법 선택 · [Docker Compose](#docker-compose) · [단독 실행](#단독-실행) · [Linux systemd](EXTRA.md#systemd)
+
+## Docker Compose
 
 1. [Docker Compose](https://docs.docker.com/compose/install/)가 설치된 서버에 도메인을 연결하고 TCP 80·443 포트를 준비합니다.
 2. GitHub의 **Code → Download ZIP**으로 내려받아 압축을 풀고 `docker-compose.yml`이 있는 폴더에서 아래 명령을 실행합니다.
@@ -34,6 +36,21 @@ docker compose --env-file .env.compose ps
 ```sh
 docker compose --env-file .env.compose exec foxescape foxescape setup
 ```
+
+## 단독 실행
+
+Linux 서버에 Go 1.27.5 이상, C 컴파일러, Node.js 24.14 이상과 npm을 설치하세요. 같은 서버의 HTTPS 리버스 프록시를 `http://127.0.0.1:3030`으로 연결하세요. `go.mod`가 있는 폴더에서 예시 도메인을 본인 주소로 바꿔 실행합니다.
+
+```sh
+npm ci --ignore-scripts --include=dev
+CGO_ENABLED=1 npm run build
+export PUBLIC_URL=https://accounts.example.com
+export DATABASE_URL="sqlite:$HOME/foxescape-server/data/foxescape.sqlite"
+./dist/foxescape setup  # 최초 설치 시에만 실행
+./dist/foxescape serve
+```
+
+터미널을 열어 두고 15분 안에 `/admin`에서 발급된 코드로 첫 관리자를 등록하세요. 재시작할 때는 `export` 두 줄을 다시 적용하고 `serve`만 실행하세요. [Linux·Windows 상세 가이드](EXTRA.md#단독-실행)
 
 ## Firefox 연결
 

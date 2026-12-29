@@ -2,7 +2,7 @@
 
 # FoxEscape
 
-**English** · [한국어](README.ko.md) · [Operations guide](EXTRA.en.md) · [Linux systemd service](EXTRA.en.md#systemd)
+**English** · [한국어](README.ko.md) · [Operations guide](EXTRA.en.md)
 
 Sync Firefox bookmarks, history and open tabs through your own server. FoxEscape runs account management and Sync storage in one Go service.
 
@@ -10,7 +10,9 @@ Sync Firefox bookmarks, history and open tabs through your own server. FoxEscape
 
 Upgrading an existing installation? Start with [backups and upgrades](EXTRA.en.md#backups-and-upgrades).
 
-## Install with Docker Compose
+Choose one deployment method · [Docker Compose](#docker-compose) · [Standalone](#standalone) · [Linux systemd](EXTRA.en.md#systemd)
+
+## Docker Compose
 
 1. Point a domain at a server with [Docker Compose](https://docs.docker.com/compose/install/) and make TCP ports 80 and 443 available.
 2. Select **Code → Download ZIP** on GitHub. Extract the archive and open the folder containing `docker-compose.yml`.
@@ -34,6 +36,21 @@ docker compose --env-file .env.compose ps
 ```sh
 docker compose --env-file .env.compose exec foxescape foxescape setup
 ```
+
+## Standalone
+
+On Linux, install Go 1.27.5+, a C compiler, Node.js 24.14+ and npm. Point your HTTPS reverse proxy to `http://127.0.0.1:3030` on the same server. From the folder containing `go.mod`, replace the example domain and run these commands.
+
+```sh
+npm ci --ignore-scripts --include=dev
+CGO_ENABLED=1 npm run build
+export PUBLIC_URL=https://accounts.example.com
+export DATABASE_URL="sqlite:$HOME/foxescape-server/data/foxescape.sqlite"
+./dist/foxescape setup  # First installation only
+./dist/foxescape serve
+```
+
+Keep the terminal open and register at `/admin` with the code within 15 minutes. To restart, repeat both `export` commands and run `serve` only. [Linux and Windows instructions](EXTRA.en.md#standalone-server)
 
 ## Connect Firefox
 

@@ -4,7 +4,7 @@
 
 이미 운영 중인 서버를 업데이트한다면 먼저 [백업과 업데이트](#백업과-업데이트)를 확인하세요.
 
-[Compose](#서버에-설치) · [systemd](#systemd) · [관리자](#관리자-페이지) · [기기 관리](#내-계정과-기기-관리) · [PC](#firefox-연결) · [모바일](#모바일-설정) · [저장소](#동기화-본문-저장소) · [복구](#모든-기기를-잃어버렸다면) · [문제 해결](#문제-해결)
+[Compose](#서버에-설치) · [단독 실행](#단독-실행) · [systemd](#systemd) · [관리자](#관리자-페이지) · [기기 관리](#내-계정과-기기-관리) · [PC](#firefox-연결) · [모바일](#모바일-설정) · [저장소](#동기화-본문-저장소) · [복구](#모든-기기를-잃어버렸다면) · [문제 해결](#문제-해결)
 
 ## 서버에 설치
 
@@ -60,6 +60,74 @@ docker compose --env-file .env.compose ps
 `.env.compose`에서 `COMPOSE_PROFILES=https` 줄을 지우면 앱만 실행됩니다. 프록시를 같은 Docker 네트워크에 연결해 `http://foxescape:3030`으로 전달하세요. 외부에는 HTTPS로 공개하고 요청 경로, 쿼리, Authorization과 Sync 헤더를 보존하세요. 업로드 제한은 3 MB 이상으로 설정하고 API 앞에 별도 로그인 화면을 두지 마세요.
 
 [Compose 구성](docker-compose.yml) · [환경 변수 예시](.env.compose.example) · [Dockerfile](Dockerfile)
+
+## 단독 실행
+
+Linux나 Windows 서버에서 Docker나 서비스 등록 없이 FoxEscape를 직접 실행할 수 있습니다. 웹 화면과 DB 마이그레이션이 실행 파일에 포함되어 있어 빌드 후에는 Node.js가 필요 없습니다.
+
+아래는 **새 서버에서 SQLite를 쓰는 경우**입니다. 기존 서버를 옮긴다면 [먼저 백업](#백업과-업데이트)하고 기존 주소와 DB 경로, 저장소 설정을 유지하세요. 같은 DB를 쓰는 다른 FoxEscape 서버는 중지하세요.
+
+### 1. 실행 파일 준비
+
+서버에 Go 1.27.5 이상, C 컴파일러, Node.js 24.14 이상과 npm을 준비하세요. 일반 사용자 계정으로 소스 압축을 풀고 `go.mod`가 있는 폴더에서 운영체제에 맞는 명령을 실행합니다. 실행 파일과 데이터는 소스 폴더 밖에 둡니다.
+
+**Linux** (Debian·Ubuntu에서는 `build-essential` 사용)
+
+```sh
+npm ci --ignore-scripts --include=dev
+CGO_ENABLED=1 npm run build
+install -d -m 700 "$HOME/foxescape-server"
+install -m 755 dist/foxescape "$HOME/foxescape-server/foxescape"
+```
+
+**Windows PowerShell** (MinGW-w64의 `gcc`를 PATH에 추가)
+
+```powershell
+npm ci --ignore-scripts --include=dev
+$env:CGO_ENABLED = '1'
+npm run build
+New-Item -ItemType Directory -Force -Path "$HOME\foxescape-server" | Out-Null
+Copy-Item -LiteralPath .\dist\foxescape.exe -Destination "$HOME\foxescape-server\foxescape.exe"
+```
+
+### 2. 실행 환경 설정
+
+`accounts.example.com`을 실제 도메인으로 바꾸세요. 같은 서버의 HTTPS 리버스 프록시에서 모든 경로를 `http://127.0.0.1:3030`으로 전달합니다. 관리자 등록을 마칠 때까지 외부 접근을 제한하세요.
+
+실행 파일은 `.env`를 자동으로 읽지 않습니다. **새 터미널을 열 때마다** 아래 설정을 적용하고 같은 터미널에서 다음 단계로 진행하세요.
+
+**Linux**
+
+```sh
+cd "$HOME/foxescape-server"
+export PUBLIC_URL=https://accounts.example.com
+export HOST=127.0.0.1 PORT=3030
+export DATABASE_URL="sqlite:$HOME/foxescape-server/data/foxescape.sqlite"
+export SYNC_STORAGE=db
+```
+
+**Windows PowerShell**
+
+```powershell
+Set-Location "$HOME\foxescape-server"
+$env:PUBLIC_URL = 'https://accounts.example.com'
+$env:HOST = '127.0.0.1'
+$env:PORT = '3030'
+$env:DATABASE_URL = "sqlite:$HOME\foxescape-server\data\foxescape.sqlite"
+$env:SYNC_STORAGE = 'db'
+```
+
+### 3. 첫 관리자 등록과 서버 시작
+
+1. **신규 설치에서만** `./foxescape setup`을 실행하세요. Windows에서는 `.\foxescape.exe setup`을 사용합니다. 출력된 일회용 코드는 15분간 유효하며 재발급하면 이전 코드는 만료됩니다.
+2. Linux에서는 `./foxescape serve`, Windows에서는 `.\foxescape.exe serve`로 서버를 시작하고 터미널을 열어 두세요.
+3. 브라우저에서 `https://accounts.example.com/healthz`를 열어 `{"ok":true}`를 확인하세요. 같은 도메인의 `/admin`에서 코드와 이메일, 12자 이상의 비밀번호로 관리자를 등록한 뒤 [Firefox를 연결](#firefox-연결)하세요.
+
+### 4. 재시작과 업데이트
+
+`Ctrl+C`로 종료합니다. 재시작할 때는 2단계 설정을 적용하고 `serve`만 실행하세요. SSH 연결이 끊기면 서버가 종료될 수 있습니다. Linux에서 부팅 시 자동으로 시작하려면 [systemd](#systemd)를 사용하세요.
+
+업데이트할 때는 서버를 중지하고 `foxescape-server/data` 폴더와 별도로 저장한 동기화 파일을 백업하세요. 새 소스에서 1단계를 반복해 실행 파일만 교체한 뒤 재시작하세요. **기존 서버에 첫 관리자 등록 화면이 뜨면** 서버를 중지하고 `DATABASE_URL`이 기존 DB 파일을 가리키는지 먼저 확인하세요.
 
 ## systemd
 

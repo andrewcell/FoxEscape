@@ -4,7 +4,7 @@
 
 Before updating an existing server, read [Backups and upgrades](#backups-and-upgrades).
 
-[Compose](#install-on-a-server) · [systemd](#systemd) · [Administration](#administration) · [Devices](#my-account-and-devices) · [Desktop](#connect-firefox-desktop) · [Mobile](#mobile-email-sign-in) · [Storage](#sync-payload-storage) · [Recovery](#if-every-device-is-lost) · [Troubleshooting](#troubleshooting)
+[Compose](#install-on-a-server) · [Standalone server](#standalone-server) · [systemd](#systemd) · [Administration](#administration) · [Devices](#my-account-and-devices) · [Desktop](#connect-firefox-desktop) · [Mobile](#mobile-email-sign-in) · [Storage](#sync-payload-storage) · [Recovery](#if-every-device-is-lost) · [Troubleshooting](#troubleshooting)
 
 ## Install on a server
 
@@ -58,6 +58,74 @@ docker compose --env-file .env.compose ps
 Remove `COMPOSE_PROFILES=https` from `.env.compose`. Connect your HTTPS proxy to the same Docker network and forward traffic to `http://foxescape:3030`. Preserve paths, query strings, Authorization and Sync headers. Allow uploads of at least 3 MB. Keep proxy login screens away from the API.
 
 [Compose](docker-compose.yml) · [Environment example](.env.compose.example) · [Dockerfile](Dockerfile)
+
+## Standalone server
+
+Run FoxEscape directly on a Linux or Windows server without Docker or a service manager. The binary includes the web interface and database migrations. Node.js is only needed at build time.
+
+These steps assume a **new SQLite installation**. If you are moving an existing server, [back it up first](#backups-and-upgrades) and keep its public URL, database path and storage settings. Stop any other FoxEscape instance using that database.
+
+### 1. Prepare the binary
+
+Install Go 1.27.5 or later, a C compiler, Node.js 24.14 or later and npm on the server. As a regular user, extract the source and run the commands for your platform from the folder containing `go.mod`. Keep the binary and data outside the source tree.
+
+**Linux** (use `build-essential` on Debian or Ubuntu)
+
+```sh
+npm ci --ignore-scripts --include=dev
+CGO_ENABLED=1 npm run build
+install -d -m 700 "$HOME/foxescape-server"
+install -m 755 dist/foxescape "$HOME/foxescape-server/foxescape"
+```
+
+**Windows PowerShell** (add MinGW-w64 `gcc` to PATH)
+
+```powershell
+npm ci --ignore-scripts --include=dev
+$env:CGO_ENABLED = '1'
+npm run build
+New-Item -ItemType Directory -Force -Path "$HOME\foxescape-server" | Out-Null
+Copy-Item -LiteralPath .\dist\foxescape.exe -Destination "$HOME\foxescape-server\foxescape.exe"
+```
+
+### 2. Set the environment
+
+Replace `accounts.example.com` with your domain. Configure an HTTPS reverse proxy on the same server to forward all paths to `http://127.0.0.1:3030`. Restrict access until you register the administrator.
+
+The binary does not load `.env` automatically. Apply these settings **each time you open a new terminal** and continue in that terminal.
+
+**Linux**
+
+```sh
+cd "$HOME/foxescape-server"
+export PUBLIC_URL=https://accounts.example.com
+export HOST=127.0.0.1 PORT=3030
+export DATABASE_URL="sqlite:$HOME/foxescape-server/data/foxescape.sqlite"
+export SYNC_STORAGE=db
+```
+
+**Windows PowerShell**
+
+```powershell
+Set-Location "$HOME\foxescape-server"
+$env:PUBLIC_URL = 'https://accounts.example.com'
+$env:HOST = '127.0.0.1'
+$env:PORT = '3030'
+$env:DATABASE_URL = "sqlite:$HOME\foxescape-server\data\foxescape.sqlite"
+$env:SYNC_STORAGE = 'db'
+```
+
+### 3. Create the first administrator and start the server
+
+1. **On a new installation only**, run `./foxescape setup` on Linux or `.\foxescape.exe setup` on Windows. The one-use code expires after 15 minutes. Generating a new code invalidates the previous one.
+2. Start the server with `./foxescape serve` on Linux or `.\foxescape.exe serve` on Windows. Keep the terminal open.
+3. Open `https://accounts.example.com/healthz` in a browser and check for `{"ok":true}`. Visit `/admin` on the same domain and register with the code, your email and a password of at least 12 characters. Then [connect Firefox](#connect-firefox-desktop).
+
+### 4. Restart and update
+
+Press `Ctrl+C` to stop the server. To restart, apply the settings from step 2 and run only `serve`. Closing an SSH session can stop the server. For automatic startup on Linux, use [systemd](#systemd).
+
+Before updating, stop the server and back up the `foxescape-server/data` directory and any external Sync files. Repeat step 1 with the new source to replace just the binary, then restart. **If an existing server asks you to create the first administrator**, stop it and verify that `DATABASE_URL` points to the original database file.
 
 ## systemd
 
